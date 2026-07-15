@@ -1,7 +1,6 @@
 set shell := ["bash", "-cu"]
 
-default:
-    @just --list
+default: dev
 
 dev:
     #!/usr/bin/env bash
