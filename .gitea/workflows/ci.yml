@@ -14,25 +14,49 @@ concurrency:
 jobs:
   validate:
     name: Node ${{ matrix.node }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    runs-on: large-runner
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        node: [22, 24]
+        node: [22.23.1, 24.18.0]
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Checkout repository on the native Gitea runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo_full="${GITHUB_REPOSITORY:-${GITEA_REPOSITORY:-jeremiealcaraz/ai-chat-sdk}}"
+          ref_name="${GITHUB_REF_NAME:-${GITEA_REF_NAME:-main}}"
+          repo_url="http://host.tailnet.example:3000/${repo_full}.git"
 
-      - name: Install pnpm from packageManager
-        uses: pnpm/action-setup@v4
+          find . -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+          git init .
+          git remote add origin "${repo_url}"
+          git fetch --no-tags --prune --depth=1 origin "${ref_name}"
+          git checkout --detach FETCH_HEAD
+          git rev-parse --short HEAD
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{ matrix.node }}
-          cache: pnpm
+      - name: Install verified Node.js and pnpm
+        shell: bash
+        run: |
+          set -euo pipefail
+          node_version="${{ matrix.node }}"
+          archive="node-v${node_version}-linux-x64.tar.xz"
+          node_root="${RUNNER_TEMP}/node-v${node_version}"
+
+          mkdir -p "${node_root}"
+          curl -fsSLO "https://nodejs.org/dist/v${node_version}/${archive}"
+          curl -fsSLO "https://nodejs.org/dist/v${node_version}/SHASUMS256.txt"
+          grep " ${archive}$" SHASUMS256.txt | sha256sum --check --strict -
+          tar -xJf "${archive}" --strip-components=1 -C "${node_root}"
+          rm -f "${archive}" SHASUMS256.txt
+
+          echo "${node_root}/bin" >> "${GITHUB_PATH}"
+          export PATH="${node_root}/bin:${PATH}"
+          npm install --global pnpm@11.5.0
+          node --version
+          pnpm --version
 
       - name: Install workspace dependencies
         run: pnpm install --frozen-lockfile
