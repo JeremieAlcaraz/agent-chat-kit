@@ -1,10 +1,14 @@
 import type {
   ChatRuntime,
   ChatToolSet,
+  DeepReadonly,
   PrepareChatRequest,
   PreparedChatRequest,
 } from "./contracts.js";
-import { ChatContextValidationError } from "./errors.js";
+import {
+  ChatContextValidationError,
+  DuplicateChatPluginError,
+} from "./errors.js";
 
 export async function prepareChatRequest<
   Actor,
@@ -16,6 +20,13 @@ export async function prepareChatRequest<
   runtime: ChatRuntime<Actor, Resource, Context, Message, Tools>,
   request: PrepareChatRequest<Actor, Resource, Message>,
 ): Promise<PreparedChatRequest<Actor, Resource, Context, Message, Tools>> {
+  const plugins = runtime.adapter.plugins ?? [];
+  const pluginNames = new Set<string>();
+  for (const plugin of plugins) {
+    if (pluginNames.has(plugin.name)) throw new DuplicateChatPluginError(plugin.name);
+    pluginNames.add(plugin.name);
+  }
+
   const rawContext = await runtime.bridge.loadContext({
     actor: request.actor,
     resource: request.resource,
@@ -31,14 +42,19 @@ export async function prepareChatRequest<
     );
   }
 
-  const plugins = runtime.adapter.plugins ?? [];
+  const readonlyContext = context as DeepReadonly<Context>;
   for (const plugin of plugins) {
-    await plugin.beforePrepare?.({ ...request, context });
+    await plugin.beforePrepare?.({
+      actor: request.actor as DeepReadonly<Actor>,
+      resource: request.resource as DeepReadonly<Resource>,
+      context: readonlyContext,
+      messages: request.messages as readonly DeepReadonly<Message>[],
+    });
   }
 
   const promptSections = [await runtime.adapter.buildSystemPrompt(context)];
   for (const plugin of plugins) {
-    const prompt = await plugin.buildSystemPrompt?.(context);
+    const prompt = await plugin.buildSystemPrompt?.(readonlyContext);
     if (prompt?.trim()) promptSections.push(prompt.trim());
   }
 

@@ -2,6 +2,14 @@ import type { StandardJSONSchemaV1, StandardSchemaV1 } from "@standard-schema/sp
 
 export type MaybePromise<T> = T | Promise<T>;
 
+export type DeepReadonly<T> = T extends (...args: any[]) => unknown
+  ? T
+  : T extends readonly (infer Item)[]
+    ? readonly DeepReadonly<Item>[]
+    : T extends object
+      ? { readonly [Key in keyof T]: DeepReadonly<T[Key]> }
+      : T;
+
 /** Minimal validation contract implemented by Zod and other schema libraries. */
 export type ChatSchema<T> = {
   parse(value: unknown): T;
@@ -26,6 +34,7 @@ export type ChatToolDefinition<
 > = {
   description: string;
   inputSchema: ChatToolSchema<Input>;
+  outputSchema?: ChatToolSchema<Output>;
   execute?: (
     input: Input,
     context: ChatToolExecutionContext<Actor, Resource, Context>,
@@ -37,14 +46,20 @@ export type ChatToolSet<Actor, Resource, Context> = Record<
   ChatToolDefinition<any, any, Actor, Resource, Context>
 >;
 
+/**
+ * Ordered prompt/lifecycle extension. Plugins are observers and prompt
+ * contributors; tools remain owned by the domain adapter in v0.1.
+ */
 export type ChatPlugin<Actor, Resource, Context, Message> = {
+  /** Unique within one adapter. Plugins execute in array order. */
   name: string;
-  buildSystemPrompt?: (context: Context) => MaybePromise<string | undefined>;
+  buildSystemPrompt?: (context: DeepReadonly<Context>) => MaybePromise<string | undefined>;
+  /** Side-effect-only observer called after context validation. */
   beforePrepare?: (input: {
-    actor: Actor;
-    resource: Resource;
-    context: Context;
-    messages: Message[];
+    readonly actor: DeepReadonly<Actor>;
+    readonly resource: DeepReadonly<Resource>;
+    readonly context: DeepReadonly<Context>;
+    readonly messages: readonly DeepReadonly<Message>[];
   }) => MaybePromise<void>;
 };
 

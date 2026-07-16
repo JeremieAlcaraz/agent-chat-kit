@@ -2,7 +2,9 @@
 
 Framework-neutral contracts and request preparation for modular AI chat applications.
 
-The package owns adapters, application bridges, plugins, tools, context validation, and prompt assembly. It intentionally has no runtime dependencies and no imports from model SDKs or web frameworks.
+The package owns adapters, application bridges, plugins, tools, context validation, and prompt assembly. It intentionally imports no model SDKs or web frameworks.
+
+Plugins are ordered prompt/lifecycle extensions: their names must be unique, they run in array order, and their preparation hooks receive deeply readonly inputs for side-effect-only observation. In v0.1, tools belong to the domain adapter rather than plugins.
 
 ```ts
 import { defineChatAdapter, defineChatRuntime } from "@jeremie/chat-core";

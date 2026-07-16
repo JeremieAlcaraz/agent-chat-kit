@@ -27,6 +27,7 @@ const giftAssistantTools = {
     inputSchema: z.object({
       note: z.string().min(3).max(180).describe("A concise factual note to remember."),
     }),
+    outputSchema: z.string(),
   },
 };
 

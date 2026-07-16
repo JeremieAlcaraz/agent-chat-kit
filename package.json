@@ -9,7 +9,7 @@
     "dev": "pnpm packages:build && node scripts/dev.mjs",
     "build": "pnpm packages:build && next build",
     "check": "pnpm packages:build && pnpm --filter './packages/**' --if-present check && tsc --noEmit",
-    "test": "pnpm packages:build && pnpm --filter './packages/**' --if-present test && node test/gift-assistant-persistence.test.cjs"
+    "test": "pnpm packages:build && pnpm --filter './packages/**' --if-present test && node --test test/*.test.cjs test/*.test.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai": "4.0.13",

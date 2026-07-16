@@ -1,6 +1,5 @@
 import { openai } from "@ai-sdk/openai";
 import { createAiSdkUIMessageResponse } from "@jeremie/chat-ai-sdk";
-import type { UIMessage } from "ai";
 import { z } from "zod";
 import {
   giftAssistantResourceSchema,
@@ -11,7 +10,7 @@ export const maxDuration = 30;
 
 const requestSchema = z.object({
   resource: giftAssistantResourceSchema,
-  messages: z.array(z.unknown()),
+  messages: z.unknown(),
 });
 
 export async function POST(request: Request) {
@@ -22,7 +21,7 @@ export async function POST(request: Request) {
     request: {
       actor: { id: "local-demo-user" },
       resource: body.resource,
-      messages: body.messages as UIMessage[],
+      messages: body.messages,
     },
     model: openai(process.env.OPENAI_MODEL ?? "gpt-4.1-mini"),
     maxSteps: 3,

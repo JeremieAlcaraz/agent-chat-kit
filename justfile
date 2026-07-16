@@ -14,20 +14,29 @@ dev:
       echo "Missing .env.local. Copy .env.example and configure OpenAI." >&2
     fi
 
-    pnpm dev &
-    app_pid=$!
-    trap 'kill "$app_pid" 2>/dev/null || true' EXIT INT TERM
+    (
+      for _ in {1..60}; do
+        if curl --fail --silent --output /dev/null http://localhost:3201; then
+          if [[ "${CHAT_DEV_SKIP_OPEN:-0}" != "1" ]]; then
+            open http://localhost:3201
+          fi
+          echo "AI chat SDK is running at http://localhost:3201"
+          echo "Press Ctrl-C to stop."
+          exit 0
+        fi
+        sleep 1
+      done
 
-    for _ in {1..60}; do
-      if curl --fail --silent --output /dev/null http://localhost:3201; then
-        open http://localhost:3201
-        echo "AI chat SDK is running at http://localhost:3201"
-        echo "Press Ctrl-C to stop."
-        wait "$app_pid"
-        exit 0
-      fi
-      sleep 1
-    done
+      echo "Timed out waiting for http://localhost:3201" >&2
+      exit 1
+    ) &
+    opener_pid=$!
 
-    echo "Timed out waiting for http://localhost:3201" >&2
-    exit 1
+    cleanup() {
+      kill "$opener_pid" 2>/dev/null || true
+    }
+    trap cleanup EXIT
+    trap 'cleanup; exit 130' INT
+    trap 'cleanup; exit 143' TERM
+
+    pnpm dev

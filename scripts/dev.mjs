@@ -1,29 +1,15 @@
-import { spawn } from "node:child_process";
+import { superviseProcesses } from "./process-supervisor.mjs";
 
-const children = [
-  spawn("pnpm", ["--parallel", "--filter", "./packages/**", "dev"], {
-    stdio: "inherit",
-  }),
-  spawn("pnpm", ["exec", "next", "dev", "-p", "3201"], {
-    stdio: "inherit",
-  }),
-];
+const supervisor = superviseProcesses([
+  {
+    command: "pnpm",
+    args: ["--parallel", "--filter", "./packages/**", "dev"],
+  },
+  {
+    command: "pnpm",
+    args: ["exec", "next", "dev", "-p", "3201"],
+  },
+]);
 
-let stopping = false;
-function stop(signal = "SIGTERM") {
-  if (stopping) return;
-  stopping = true;
-  for (const child of children) child.kill(signal);
-}
-
-for (const signal of ["SIGINT", "SIGTERM"]) {
-  process.on(signal, () => stop(signal));
-}
-
-for (const child of children) {
-  child.on("exit", (code, signal) => {
-    stop();
-    if (signal) process.kill(process.pid, signal);
-    process.exitCode = code ?? 1;
-  });
-}
+const exitCode = await supervisor.completion;
+process.exit(exitCode);

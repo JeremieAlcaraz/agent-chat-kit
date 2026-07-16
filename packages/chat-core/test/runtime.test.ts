@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   ChatAuthorizationError,
   ChatContextValidationError,
+  DuplicateChatPluginError,
   defineChatAdapter,
   defineChatRuntime,
   prepareChatRequest,
@@ -69,6 +70,40 @@ test("wraps invalid bridge context", async () => {
   await assert.rejects(
     prepareChatRequest(runtime, { actor: "user-1", resource: { projectId: "p1" }, messages: [] }),
     ChatContextValidationError,
+  );
+});
+
+test("runs plugin observers in deterministic array order", async () => {
+  const runtime = createRuntime();
+  const calls: string[] = [];
+  runtime.adapter.plugins = [
+    { name: "first", beforePrepare: () => { calls.push("first"); } },
+    { name: "second", beforePrepare: () => { calls.push("second"); } },
+  ];
+
+  await prepareChatRequest(runtime, {
+    actor: "user-1",
+    resource: { projectId: "p1" },
+    messages: [],
+  });
+
+  assert.deepEqual(calls, ["first", "second"]);
+});
+
+test("rejects duplicate plugin names", async () => {
+  const runtime = createRuntime();
+  runtime.adapter.plugins = [
+    { name: "audit" },
+    { name: "audit" },
+  ];
+
+  await assert.rejects(
+    prepareChatRequest(runtime, {
+      actor: "user-1",
+      resource: { projectId: "p1" },
+      messages: [],
+    }),
+    DuplicateChatPluginError,
   );
 });
 

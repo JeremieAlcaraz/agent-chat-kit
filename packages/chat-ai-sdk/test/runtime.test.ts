@@ -1,36 +1,154 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { ChatToolSet, PreparedChatRequest } from "@jeremie/chat-core";
+import {
+  ChatMessageValidationError,
+  defineChatAdapter,
+  defineChatRuntime,
+} from "@jeremie/chat-core";
 import type { UIMessage } from "ai";
 import { z } from "zod";
-import { toAiSdkTools } from "../dist/index.js";
+import { prepareAiSdkChat, toAiSdkTools } from "../dist/index.js";
+
+type Actor = string;
+type Resource = { id: string };
+type Context = { name: string };
+
+const definitions = {
+  renameProject: {
+    description: "Rename the project.",
+    inputSchema: z.object({ name: z.string() }),
+    execute: (input: { name: string }, execution: { context: Context }) => ({
+      input,
+      project: execution.context.name,
+    }),
+  },
+  addNote: {
+    description: "Add a note in the client.",
+    inputSchema: z.object({ note: z.string() }),
+    outputSchema: z.string(),
+  },
+};
+
+type Tools = typeof definitions;
+
+function createRuntime() {
+  return defineChatRuntime({
+    bridge: {
+      loadContext: () => ({ name: "Apollo" }),
+    },
+    adapter: defineChatAdapter<Actor, Resource, Context, UIMessage, Tools>({
+      id: "project-assistant",
+      contextSchema: z.object({ name: z.string() }),
+      buildSystemPrompt: (context) => `Help with ${context.name}.`,
+      tools: definitions,
+    }),
+  });
+}
+
+const userMessage = {
+  id: "message-1",
+  role: "user",
+  parts: [{ type: "text", text: "Hello" }],
+};
 
 test("converts neutral tool definitions to AI SDK tools", async () => {
-  type Actor = string;
-  type Resource = { id: string };
-  type Context = { name: string };
-  type Tools = ChatToolSet<Actor, Resource, Context>;
-
-  const prepared: PreparedChatRequest<Actor, Resource, Context, UIMessage, Tools> = {
+  const tools = toAiSdkTools(definitions, () => ({
     actor: "user-1",
     resource: { id: "project-1" },
     context: { name: "Apollo" },
-    messages: [],
-    systemPrompt: "Help with Apollo.",
-    tools: {
-      renameProject: {
-        description: "Rename the project.",
-        inputSchema: z.object({ name: z.string() }),
-        execute: (input, execution) => ({ input, project: execution.context.name }),
-      },
-    },
-  };
+  }));
 
-  const tools = toAiSdkTools(prepared);
   assert.equal(tools.renameProject.description, "Rename the project.");
   assert.ok(tools.renameProject.inputSchema);
   assert.deepEqual(
     await tools.renameProject.execute?.({ name: "Gemini" }, {} as never),
     { input: { name: "Gemini" }, project: "Apollo" },
   );
+});
+
+test("validates untrusted UI messages before preparation", async () => {
+  const result = await prepareAiSdkChat({
+    runtime: createRuntime(),
+    request: {
+      actor: "user-1",
+      resource: { id: "project-1" },
+      messages: [userMessage],
+    },
+  });
+
+  assert.equal(result.prepared.messages[0].role, "user");
+  assert.equal(result.prepared.context.name, "Apollo");
+});
+
+test("rejects malformed message roles", async () => {
+  await assert.rejects(
+    prepareAiSdkChat({
+      runtime: createRuntime(),
+      request: {
+        actor: "user-1",
+        resource: { id: "project-1" },
+        messages: [{ ...userMessage, role: "admin" }],
+      },
+    }),
+    ChatMessageValidationError,
+  );
+});
+
+test("rejects unknown tools and invalid tool inputs or outputs", async () => {
+  for (const part of [
+    {
+      type: "tool-missingTool",
+      toolCallId: "call-1",
+      state: "input-available",
+      input: { value: "x" },
+    },
+    {
+      type: "tool-renameProject",
+      toolCallId: "call-2",
+      state: "input-available",
+      input: { name: 42 },
+    },
+    {
+      type: "tool-addNote",
+      toolCallId: "call-3",
+      state: "output-available",
+      input: { note: "Uses Hono." },
+      output: 42,
+    },
+  ]) {
+    await assert.rejects(
+      prepareAiSdkChat({
+        runtime: createRuntime(),
+        request: {
+          actor: "user-1",
+          resource: { id: "project-1" },
+          messages: [{ id: "assistant-1", role: "assistant", parts: [part] }],
+        },
+      }),
+      ChatMessageValidationError,
+    );
+  }
+});
+
+test("accepts valid client-executed tool history", async () => {
+  const result = await prepareAiSdkChat({
+    runtime: createRuntime(),
+    request: {
+      actor: "user-1",
+      resource: { id: "project-1" },
+      messages: [{
+        id: "assistant-1",
+        role: "assistant",
+        parts: [{
+          type: "tool-addNote",
+          toolCallId: "call-1",
+          state: "output-available",
+          input: { note: "Uses Hono." },
+          output: "Saved",
+        }],
+      }],
+    },
+  });
+
+  assert.equal(result.prepared.messages.length, 1);
 });
