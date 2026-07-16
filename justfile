@@ -26,3 +26,11 @@ pc-check:
 # Run the non-TUI supervisor directly (useful for automation).
 dev-headless:
     pnpm dev
+
+# Pack the SDK and validate it from a temporary external consumer.
+consumer-check:
+    pnpm packages:consumer
+
+# Keep the generated consumer directory so it can be inspected manually.
+consumer-show:
+    node scripts/check-packages.mjs --keep

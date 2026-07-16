@@ -6,6 +6,7 @@
   "packageManager": "pnpm@11.5.0",
   "scripts": {
     "packages:build": "pnpm --filter './packages/**' --if-present build",
+    "packages:consumer": "node scripts/check-packages.mjs",
     "dev": "pnpm packages:build && node scripts/dev.mjs",
     "build": "pnpm packages:build && next build",
     "check": "pnpm packages:build && pnpm --filter './packages/**' --if-present check && tsc --noEmit",

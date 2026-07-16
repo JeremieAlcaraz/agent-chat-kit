@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import net from "node:net";
 import test from "node:test";
 
 const projectDirectory = process.cwd();
+
+function commandExists(command) {
+  return spawnSync("sh", ["-lc", `command -v ${command}`], { stdio: "ignore" }).status === 0;
+}
 
 function watcherPids() {
   if (process.platform === "win32") return [];
@@ -43,7 +47,6 @@ function waitForExit(child) {
 }
 
 async function verifyDevCommand(command, args) {
-  assert.equal(await portIsOpen(), false, "port 3201 must be free before the test");
   const baselineWatchers = new Set(watcherPids());
   const child = spawn(command, args, {
     cwd: projectDirectory,
@@ -78,11 +81,24 @@ async function verifyDevCommand(command, args) {
 }
 
 if (process.platform !== "win32") {
-  test("pnpm dev releases its server and watchers on shutdown", { timeout: 90000 }, async () => {
+  test("pnpm dev releases its server and watchers on shutdown", { timeout: 90000 }, async (context) => {
+    if (await portIsOpen()) {
+      if (process.env.CI) assert.fail("port 3201 is unexpectedly occupied in CI");
+      context.skip("port 3201 is already used by a developer session");
+      return;
+    }
     await verifyDevCommand("pnpm", ["dev"]);
   });
 
-  test("just dev releases its server and watchers on shutdown", { timeout: 90000 }, async () => {
+  test("just dev releases its server and watchers on shutdown", {
+    timeout: 90000,
+    skip: !commandExists("just") || !commandExists("process-compose"),
+  }, async (context) => {
+    if (await portIsOpen()) {
+      if (process.env.CI) assert.fail("port 3201 is unexpectedly occupied in CI");
+      context.skip("port 3201 is already used by a developer session");
+      return;
+    }
     await verifyDevCommand("just", ["dev"]);
   });
 }

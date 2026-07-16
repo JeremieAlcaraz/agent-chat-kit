@@ -1,0 +1,19 @@
+{
+  "name": "ai-chat-sdk-consumer-fixture",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "ai": "7.0.26",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@types/json-schema": "7.0.15",
+    "@types/node": "22.20.1",
+    "typescript": "5.9.3"
+  }
+}
