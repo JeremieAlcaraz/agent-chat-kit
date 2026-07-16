@@ -1,8 +1,9 @@
 "use client";
 
-import type { ContactContext } from "@/lib/contact-context";
+import type { ContactContext } from "./contact-context";
+import { createChatTransport, canSendChatMessage } from "@/chat/client";
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport, lastAssistantMessageIsCompleteWithToolCalls } from "ai";
+import { lastAssistantMessageIsCompleteWithToolCalls } from "ai";
 import { useCallback } from "react";
 
 type UseContactAssistantOptions = {
@@ -10,9 +11,9 @@ type UseContactAssistantOptions = {
   onAddNote: (contactId: string, note: string) => void;
 };
 
-export function useContactAssistant({ context, onAddNote }: UseContactAssistantOptions) {
+export function useGiftAssistant({ context, onAddNote }: UseContactAssistantOptions) {
   const { messages, sendMessage, addToolOutput, status, error, stop } = useChat({
-    transport: new DefaultChatTransport({ api: "/api/chat" }),
+    transport: createChatTransport("/api/chat"),
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
     onToolCall({ toolCall }) {
       if (toolCall.dynamic || toolCall.toolName !== "addContactNote") return;
@@ -32,7 +33,7 @@ export function useContactAssistant({ context, onAddNote }: UseContactAssistantO
 
   const send = useCallback((text: string) => {
     const message = text.trim();
-    if (!message || status === "streaming" || status === "submitted") return;
+    if (!canSendChatMessage(message, status)) return;
     sendMessage({ text: message }, { body: { context } });
   }, [context, sendMessage, status]);
 

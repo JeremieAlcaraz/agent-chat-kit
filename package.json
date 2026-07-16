@@ -7,7 +7,7 @@
     "dev": "next dev -p 3201",
     "build": "next build",
     "check": "tsc --noEmit",
-    "test": "node test/contact-notes-storage.test.cjs"
+    "test": "node test/gift-assistant-persistence.test.cjs"
   },
   "dependencies": {
     "@ai-sdk/openai": "4.0.13",

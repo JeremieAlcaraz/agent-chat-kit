@@ -1,4 +1,4 @@
-import type { ContactNote } from "@/lib/contact-domain";
+import type { ContactNote } from "./contact-domain";
 import { z } from "zod";
 
 export const contactNotesStorageKey = "relational-ai-chat-lab.contact-notes.v1";

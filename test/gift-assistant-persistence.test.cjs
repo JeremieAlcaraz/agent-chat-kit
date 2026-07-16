@@ -3,7 +3,8 @@ const {
   contactNotesStorageKey,
   loadPersistedNotes,
   savePersistedNotes,
-} = require("../lib/contact-notes-storage.ts");
+} = require("../src/examples/gift-assistant/contact-notes-storage.ts");
+const { createContactContext } = require("../src/examples/gift-assistant/contact-context.ts");
 
 const values = new Map();
 const storage = {
@@ -21,4 +22,16 @@ assert.deepStrictEqual(loadPersistedNotes(storage), notes);
 storage.setItem(contactNotesStorageKey, "not-json");
 assert.deepStrictEqual(loadPersistedNotes(storage), {});
 
-console.log("contact notes storage tests passed");
+const context = createContactContext({
+  id: "ada",
+  name: "Ada",
+  age: 32,
+  relationship: "Colleague",
+  occupation: "Engineer",
+  location: "Paris",
+  notes: [],
+}, notes.ada ?? []);
+assert.deepStrictEqual(context.notes, []);
+assert.equal(context.name, "Ada");
+
+console.log("gift assistant persistence and context tests passed");

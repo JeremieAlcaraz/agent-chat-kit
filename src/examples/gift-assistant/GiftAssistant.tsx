@@ -1,7 +1,7 @@
 "use client";
 
-import type { ContactContext } from "@/lib/contact-context";
-import { useContactAssistant } from "./use-contact-assistant";
+import type { ContactContext } from "./contact-context";
+import { useGiftAssistant } from "./use-gift-assistant";
 import {
   Conversation,
   ConversationContent,
@@ -48,7 +48,7 @@ type GiftAssistantProps = {
 export function GiftAssistant({ context, onAddNote }: GiftAssistantProps) {
   const [input, setInput] = useState("");
   const [openTools, setOpenTools] = useState<Record<string, boolean>>({});
-  const { messages, send, status, error, stop } = useContactAssistant({ context, onAddNote });
+  const { messages, send, status, error, stop } = useGiftAssistant({ context, onAddNote });
   const isBusy = status === "streaming" || status === "submitted";
 
   function submit(event: FormEvent<HTMLFormElement>) {

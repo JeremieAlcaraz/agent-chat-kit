@@ -1,9 +1,9 @@
 "use client";
 
-import { contacts } from "@/lib/contact-domain";
-import { createContactContext } from "@/lib/contact-context";
-import { GiftAssistant } from "../components/gift-assistant";
-import { usePersistedContactNotes } from "../components/use-persisted-contact-notes";
+import { GiftAssistant } from "@/examples/gift-assistant/GiftAssistant";
+import { createContactContext } from "@/examples/gift-assistant/contact-context";
+import { contacts } from "@/examples/gift-assistant/contact-domain";
+import { usePersistedContactNotes } from "@/examples/gift-assistant/use-persisted-contact-notes";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,

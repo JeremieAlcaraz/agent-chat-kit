@@ -1,4 +1,4 @@
-import type { Contact, ContactNote } from "@/lib/contact-domain";
+import type { Contact, ContactNote } from "./contact-domain";
 import { z } from "zod";
 
 export const contactNoteContextSchema = z.object({
