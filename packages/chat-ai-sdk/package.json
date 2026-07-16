@@ -1,0 +1,32 @@
+{
+  "name": "@jeremie/chat-ai-sdk",
+  "version": "0.1.0",
+  "description": "Vercel AI SDK runtime adapter for @jeremie/chat-core.",
+  "type": "module",
+  "files": ["dist"],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json --watch --preserveWatchOutput",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test test/*.test.ts",
+    "prepack": "pnpm --filter @jeremie/chat-core build && pnpm build"
+  },
+  "dependencies": {
+    "@ai-sdk/provider-utils": "5.0.9",
+    "@jeremie/chat-core": "workspace:*",
+    "ai": "7.0.26"
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.1",
+    "typescript": "5.9.3",
+    "zod": "4.4.3"
+  }
+}

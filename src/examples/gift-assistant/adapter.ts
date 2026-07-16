@@ -1,7 +1,12 @@
-import { defineChatAdapter } from "@/chat/contracts";
-import { tool } from "ai";
+import { defineChatAdapter } from "@jeremie/chat-core";
+import type { UIMessage } from "ai";
 import { z } from "zod";
 import { contactContextSchema, type ContactContext } from "./contact-context";
+
+export type GiftAssistantActor = { id: string };
+export type GiftAssistantResource = {
+  contactId: string;
+};
 
 function buildGiftAssistantPrompt(contact: ContactContext) {
   const notes = contact.notes.map((note) => `- ${note.label}: ${note.detail}`).join("\n");
@@ -16,15 +21,24 @@ Notes:
 ${notes}`;
 }
 
-export const giftAssistantAdapter = defineChatAdapter({
-  contextSchema: contactContextSchema,
-  buildSystemPrompt: buildGiftAssistantPrompt,
-  tools: {
-    addContactNote: tool({
-      description: "Add a new factual note to the currently selected contact.",
-      inputSchema: z.object({
-        note: z.string().min(3).max(180).describe("A concise factual note to remember."),
-      }),
+const giftAssistantTools = {
+  addContactNote: {
+    description: "Add a new factual note to the currently selected contact.",
+    inputSchema: z.object({
+      note: z.string().min(3).max(180).describe("A concise factual note to remember."),
     }),
   },
+};
+
+export const giftAssistantAdapter = defineChatAdapter<
+  GiftAssistantActor,
+  GiftAssistantResource,
+  ContactContext,
+  UIMessage,
+  typeof giftAssistantTools
+>({
+  id: "gift-assistant",
+  contextSchema: contactContextSchema,
+  buildSystemPrompt: buildGiftAssistantPrompt,
+  tools: giftAssistantTools,
 });

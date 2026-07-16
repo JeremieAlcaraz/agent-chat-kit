@@ -2,15 +2,19 @@
   "name": "ai-chat-sdk",
   "private": true,
   "version": "0.1.0",
-  "description": "A standalone Vercel AI SDK relational chat learning project.",
+  "description": "A framework-neutral modular chat platform with a Next.js reference application.",
+  "packageManager": "pnpm@11.5.0",
   "scripts": {
-    "dev": "next dev -p 3201",
-    "build": "next build",
-    "check": "tsc --noEmit",
-    "test": "node test/gift-assistant-persistence.test.cjs"
+    "packages:build": "pnpm --filter './packages/**' --if-present build",
+    "dev": "pnpm packages:build && node scripts/dev.mjs",
+    "build": "pnpm packages:build && next build",
+    "check": "pnpm packages:build && pnpm --filter './packages/**' --if-present check && tsc --noEmit",
+    "test": "pnpm packages:build && pnpm --filter './packages/**' --if-present test && node test/gift-assistant-persistence.test.cjs"
   },
   "dependencies": {
     "@ai-sdk/openai": "4.0.13",
+    "@jeremie/chat-ai-sdk": "workspace:*",
+    "@jeremie/chat-core": "workspace:*",
     "@ai-sdk/react": "4.0.27",
     "@base-ui/react": "^1.6.0",
     "@streamdown/cjk": "^1.0.3",

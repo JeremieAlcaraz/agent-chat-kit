@@ -14,7 +14,7 @@ dev:
       echo "Missing .env.local. Copy .env.example and configure OpenAI." >&2
     fi
 
-    npm run dev &
+    pnpm dev &
     app_pid=$!
     trap 'kill "$app_pid" 2>/dev/null || true' EXIT INT TERM
 

@@ -1,0 +1,12 @@
+export class ChatCoreError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = new.target.name;
+  }
+}
+
+export class ChatAuthorizationError extends ChatCoreError {}
+
+export class ChatResourceNotFoundError extends ChatCoreError {}
+
+export class ChatContextValidationError extends ChatCoreError {}

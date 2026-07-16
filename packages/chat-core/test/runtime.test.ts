@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  ChatAuthorizationError,
+  ChatContextValidationError,
+  defineChatAdapter,
+  defineChatRuntime,
+  prepareChatRequest,
+  type ChatSchema,
+} from "../dist/index.js";
+import { z } from "zod";
+
+type Context = { projectName: string };
+type Resource = { projectId: string };
+type Message = { role: string; content: string };
+
+const contextSchema: ChatSchema<Context> = {
+  parse(value) {
+    if (!value || typeof value !== "object" || !("projectName" in value)) {
+      throw new Error("invalid context");
+    }
+    return value as Context;
+  },
+};
+
+function createRuntime() {
+  const tools = {
+    rememberDecision: {
+      description: "Remember a project decision.",
+      inputSchema: z.object({ decision: z.string() }),
+    },
+  };
+
+  return defineChatRuntime({
+    bridge: {
+      loadContext: ({ resource }: { actor: string; resource: Resource }) => ({
+        projectName: resource.projectId === "p1" ? "Apollo" : "Unknown",
+      }),
+    },
+    adapter: defineChatAdapter<string, Resource, Context, Message, typeof tools>({
+      id: "project-assistant",
+      contextSchema,
+      buildSystemPrompt: (context) => `Help with ${context.projectName}.`,
+      tools,
+      plugins: [{
+        name: "auditing",
+        buildSystemPrompt: () => "Record important changes.",
+      }],
+    }),
+  });
+}
+
+test("prepares canonical context, prompts, and tools", async () => {
+  const prepared = await prepareChatRequest(createRuntime(), {
+    actor: "user-1",
+    resource: { projectId: "p1" },
+    messages: [{ role: "user", content: "Hello" }],
+  });
+
+  assert.equal(prepared.context.projectName, "Apollo");
+  assert.equal(prepared.systemPrompt, "Help with Apollo.\n\nRecord important changes.");
+  assert.deepEqual(Object.keys(prepared.tools), ["rememberDecision"]);
+});
+
+test("wraps invalid bridge context", async () => {
+  const runtime = createRuntime();
+  runtime.bridge.loadContext = () => null;
+
+  await assert.rejects(
+    prepareChatRequest(runtime, { actor: "user-1", resource: { projectId: "p1" }, messages: [] }),
+    ChatContextValidationError,
+  );
+});
+
+test("preserves authorization failures from the application bridge", async () => {
+  const runtime = createRuntime();
+  runtime.bridge.loadContext = () => {
+    throw new ChatAuthorizationError("Forbidden");
+  };
+
+  await assert.rejects(
+    prepareChatRequest(runtime, { actor: "user-1", resource: { projectId: "p1" }, messages: [] }),
+    ChatAuthorizationError,
+  );
+});
