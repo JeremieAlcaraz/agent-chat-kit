@@ -48,7 +48,11 @@ async function verifyDevCommand(command, args) {
   const child = spawn(command, args, {
     cwd: projectDirectory,
     detached: process.platform !== "win32",
-    env: { ...process.env, CHAT_DEV_SKIP_OPEN: "1" },
+    env: {
+      ...process.env,
+      CHAT_DEV_SKIP_OPEN: "1",
+      PC_DISABLE_TUI: "1",
+    },
     stdio: "ignore",
   });
 

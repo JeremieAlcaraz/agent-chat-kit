@@ -1,0 +1,49 @@
+version: "0.5"
+
+processes:
+  packages-build:
+    command: "pnpm packages:build"
+
+  chat-core-watch:
+    command: "pnpm --filter @jeremie/chat-core dev"
+    depends_on:
+      packages-build:
+        condition: process_completed_successfully
+    availability:
+      restart: "on_failure"
+
+  chat-ai-sdk-watch:
+    command: "pnpm --filter @jeremie/chat-ai-sdk dev"
+    depends_on:
+      packages-build:
+        condition: process_completed_successfully
+    availability:
+      restart: "on_failure"
+
+  web:
+    command: "pnpm exec next dev -p 3201"
+    depends_on:
+      packages-build:
+        condition: process_completed_successfully
+      chat-core-watch:
+        condition: process_started
+      chat-ai-sdk-watch:
+        condition: process_started
+    availability:
+      restart: "on_failure"
+    readiness_probe:
+      http_get:
+        host: "127.0.0.1"
+        port: 3201
+        path: "/"
+      initial_delay_seconds: 1
+      period_seconds: 1
+      timeout_seconds: 2
+      success_threshold: 1
+      failure_threshold: 30
+
+  open-browser:
+    command: "bash -lc 'if [[ \"${CHAT_DEV_SKIP_OPEN:-0}\" != \"1\" ]]; then open http://localhost:3201; fi'"
+    depends_on:
+      web:
+        condition: process_healthy
