@@ -7,7 +7,6 @@ import {
   type ChatToolExecutionContext,
   type ChatToolSet,
 } from "@jeremie/chat-core";
-import type { ToolExecutionOptions, ToolSet } from "@ai-sdk/provider-utils";
 import {
   convertToModelMessages,
   createUIMessageStreamResponse,
@@ -17,6 +16,7 @@ import {
   toUIMessageStream,
   validateUIMessages,
   type LanguageModel,
+  type ToolSet,
   type UIMessage,
 } from "ai";
 
@@ -41,17 +41,22 @@ export type AiSdkChatOptions<
   maxSteps?: number;
 };
 
-type BaseExecutionContext<Actor, Resource, Context> = Omit<
+type AiSdkToolExecutionOptions = {
+  toolCallId: string;
+  abortSignal?: AbortSignal;
+};
+
+export type AiSdkToolExecutionContext<Actor, Resource, Context> = Omit<
   ChatToolExecutionContext<Actor, Resource, Context>,
   "toolCallId"
 >;
 
-type ExecutionContextProvider<Actor, Resource, Context> = () =>
-  BaseExecutionContext<Actor, Resource, Context>;
+export type AiSdkToolExecutionContextProvider<Actor, Resource, Context> = () =>
+  AiSdkToolExecutionContext<Actor, Resource, Context>;
 
 function toAiSdkTool<Input, Output, Actor, Resource, Context>(
   definition: ChatToolDefinition<Input, Output, Actor, Resource, Context>,
-  getExecutionContext: ExecutionContextProvider<Actor, Resource, Context>,
+  getExecutionContext: AiSdkToolExecutionContextProvider<Actor, Resource, Context>,
 ) {
   const base = {
     description: definition.description,
@@ -63,7 +68,7 @@ function toAiSdkTool<Input, Output, Actor, Resource, Context>(
   const aiSdkDefinition = execute
     ? {
         ...base,
-        execute: async (input: Input, options: ToolExecutionOptions<never>) => {
+        execute: async (input: Input, options: AiSdkToolExecutionOptions) => {
           const context = getExecutionContext();
           return execute(input, {
             ...context,
@@ -82,7 +87,7 @@ function toAiSdkTool<Input, Output, Actor, Resource, Context>(
 
 export function toAiSdkTools<Actor, Resource, Context>(
   definitions: ChatToolSet<Actor, Resource, Context>,
-  getExecutionContext: ExecutionContextProvider<Actor, Resource, Context>,
+  getExecutionContext: AiSdkToolExecutionContextProvider<Actor, Resource, Context>,
 ): ToolSet {
   return Object.fromEntries(
     Object.entries(definitions).map(([name, definition]) => [
@@ -99,7 +104,7 @@ export async function prepareAiSdkChat<
   Tools extends ChatToolSet<Actor, Resource, Context>,
 >(options: Pick<AiSdkChatOptions<Actor, Resource, Context, Tools>, "runtime" | "request">) {
   const { runtime, request } = options;
-  let executionContext: BaseExecutionContext<Actor, Resource, Context> | undefined;
+  let executionContext: AiSdkToolExecutionContext<Actor, Resource, Context> | undefined;
   const tools = toAiSdkTools(runtime.adapter.tools, () => {
     if (!executionContext) {
       throw new Error("AI SDK tool execution started before chat preparation completed.");

@@ -20,6 +20,14 @@ processes:
     availability:
       restart: "on_failure"
 
+  chat-client-watch:
+    command: "pnpm --filter @jeremie/chat-client dev"
+    depends_on:
+      packages-build:
+        condition: process_completed_successfully
+    availability:
+      restart: "on_failure"
+
   chat-http-watch:
     command: "pnpm --filter @jeremie/chat-http dev"
     depends_on:

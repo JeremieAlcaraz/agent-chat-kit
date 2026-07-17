@@ -1,0 +1,78 @@
+import { readFile, readdir } from "node:fs/promises";
+import path from "node:path";
+import process from "node:process";
+import { satisfies, valid } from "semver";
+
+const packageDirectories = ["chat-core", "chat-ai-sdk", "chat-http", "chat-hono", "chat-client"];
+const expectedRegistry = "http://host.tailnet.example:3000/api/packages/jeremiealcaraz/npm/";
+const manifests = [];
+const changesetConfig = JSON.parse(await readFile(path.join(".changeset", "config.json"), "utf8"));
+
+for (const directory of packageDirectories) {
+  const packageRoot = path.join("packages", directory);
+  const manifest = JSON.parse(await readFile(path.join(packageRoot, "package.json"), "utf8"));
+  manifests.push(manifest);
+
+  for (const field of ["name", "version", "description", "license", "author", "repository", "homepage", "bugs", "exports"]) {
+    if (!manifest[field]) throw new Error(`${manifest.name ?? directory} is missing package metadata: ${field}`);
+  }
+  if (manifest.private) throw new Error(`${manifest.name} must be publishable`);
+  if (manifest.license !== "MIT") throw new Error(`${manifest.name} must use the repository MIT license`);
+  if (manifest.engines?.node !== ">=22.23.1") throw new Error(`${manifest.name} has an unexpected Node support range`);
+  if (manifest.publishConfig?.registry !== expectedRegistry) throw new Error(`${manifest.name} has an unexpected registry`);
+  if (manifest.sideEffects !== false) throw new Error(`${manifest.name} must declare sideEffects=false`);
+  if (manifest.exports?.["."]?.types !== "./dist/index.d.ts") throw new Error(`${manifest.name} must export declarations first`);
+  if (manifest.exports?.["."]?.default !== "./dist/index.js") throw new Error(`${manifest.name} must export ESM runtime code`);
+
+  await readFile(path.join(packageRoot, "LICENSE"), "utf8");
+  await readFile(path.join(packageRoot, "README.md"), "utf8");
+  await readFile(path.join(packageRoot, "etc", `${directory}.api.md`), "utf8");
+
+  const mapFiles = (await readdir(path.join(packageRoot, "dist"))).filter((file) => file.endsWith(".map"));
+  if (mapFiles.length === 0) throw new Error(`${manifest.name} does not publish JavaScript source maps`);
+  for (const mapFile of mapFiles) {
+    const map = JSON.parse(await readFile(path.join(packageRoot, "dist", mapFile), "utf8"));
+    if (!Array.isArray(map.sourcesContent) || map.sourcesContent.some((source) => typeof source !== "string")) {
+      throw new Error(`${manifest.name}/${mapFile} must embed sourcesContent`);
+    }
+  }
+}
+
+const expectedPackageNames = manifests.map((manifest) => manifest.name).toSorted();
+const fixedGroup = changesetConfig.fixed?.[0]?.toSorted();
+if (JSON.stringify(fixedGroup) !== JSON.stringify(expectedPackageNames)) {
+  throw new Error("Changesets must keep every published package in one fixed release group");
+}
+
+const versions = new Set(manifests.map((manifest) => manifest.version));
+if (versions.size !== 1) throw new Error("Published packages must share one fixed version");
+const [version] = versions;
+if (!valid(version)) throw new Error(`Invalid package version: ${version}`);
+
+for (const packageName of ["@jeremie/chat-ai-sdk", "@jeremie/chat-client"]) {
+  const manifest = manifests.find((candidate) => candidate.name === packageName);
+  const range = manifest?.peerDependencies?.ai;
+  if (!range || !satisfies("7.0.26", range) || !satisfies("7.0.31", range) || satisfies("8.0.0", range)) {
+    throw new Error(`${packageName} must support compatible AI SDK 7 releases and reject AI SDK 8`);
+  }
+  if (manifest.dependencies?.ai) throw new Error(`${packageName} must not install a second AI SDK runtime`);
+}
+
+const releaseTag = process.env.RELEASE_TAG;
+if (releaseTag && releaseTag !== `v${version}`) {
+  throw new Error(`Release tag ${releaseTag} does not match package version v${version}`);
+}
+if (releaseTag) {
+  const changesetFiles = (await readdir(".changeset")).filter((file) => file.endsWith(".md") && file !== "README.md");
+  const pendingChangesets = [];
+  for (const file of changesetFiles) {
+    const content = await readFile(path.join(".changeset", file), "utf8");
+    const frontmatter = content.match(/^---\n([\s\S]*?)\n---/u)?.[1].trim();
+    if (frontmatter) pendingChangesets.push(file);
+  }
+  if (pendingChangesets.length > 0) {
+    throw new Error(`Release tag has unconsumed version changesets: ${pendingChangesets.join(", ")}`);
+  }
+}
+
+console.log(`Release policy passed for ${manifests.length} packages at v${version}.`);

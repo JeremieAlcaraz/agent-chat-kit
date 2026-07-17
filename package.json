@@ -2,15 +2,21 @@
   "name": "ai-chat-sdk",
   "private": true,
   "version": "0.1.0",
-  "description": "A framework-neutral modular chat platform with a Next.js reference application.",
+  "description": "A versioned framework-neutral chat platform with Next.js, Hono, and Astro consumers.",
   "packageManager": "pnpm@11.5.0",
   "scripts": {
     "packages:build": "pnpm --filter './packages/**' --if-present build",
     "examples:build": "pnpm --filter './examples/**' --if-present build",
     "packages:consumer": "node scripts/check-packages.mjs",
+    "packages:api": "node scripts/check-public-api.mjs",
+    "release:check": "node scripts/check-release.mjs",
+    "changeset": "changeset",
+    "release:version": "changeset version",
+    "release:dry-run": "RELEASE_DRY_RUN=1 node scripts/publish-packages.mjs",
+    "release:publish": "node scripts/publish-packages.mjs",
     "dev": "pnpm packages:build && node scripts/dev.mjs",
     "build": "pnpm packages:build && pnpm examples:build && next build",
-    "check": "pnpm packages:build && pnpm examples:build && pnpm --filter './packages/**' --if-present check && pnpm --filter './examples/**' --if-present check && tsc --noEmit",
+    "check": "pnpm packages:build && pnpm packages:api && pnpm release:check && pnpm examples:build && pnpm --filter './packages/**' --if-present check && pnpm --filter './examples/**' --if-present check && tsc --noEmit",
     "test": "pnpm packages:build && pnpm examples:build && pnpm --filter './packages/**' --if-present test && pnpm --filter './examples/**' --if-present test && node --test test/*.test.cjs test/*.test.mjs"
   },
   "dependencies": {
@@ -45,9 +51,12 @@
     "zod": "4.4.3"
   },
   "devDependencies": {
+    "@changesets/cli": "2.31.1",
+    "@microsoft/api-extractor": "7.58.11",
     "@types/node": "^26.1.1",
     "@types/react": "19.2.17",
     "@types/react-dom": "19.2.3",
+    "semver": "7.8.5",
     "typescript": "5.9.3"
   }
 }

@@ -4,6 +4,10 @@ import {
   defineChatRuntime,
 } from "@jeremie/chat-core";
 import { prepareAiSdkChat } from "@jeremie/chat-ai-sdk";
+import {
+  ObservableChat,
+  createPortableChatTransport,
+} from "@jeremie/chat-client";
 import { createHonoChatHandler } from "@jeremie/chat-hono";
 import { createChatHttpHandler } from "@jeremie/chat-http";
 import type { UIMessage } from "ai";
@@ -75,5 +79,19 @@ assert.equal(response.status, 200);
 assert.equal(response.headers.get("x-request-id"), "fixture-request");
 assert.equal(response.headers.get("x-fixture-request-id"), "fixture-request");
 assert.equal(await response.text(), "stream-ready");
+
+const browserChat = new ObservableChat({
+  id: "consumer-browser-chat",
+  transport: createPortableChatTransport({
+    api: "/chat",
+    resource: { projectId: "apollo" },
+  }),
+  onChange({ status, messages }) {
+    const validStatus: "submitted" | "streaming" | "ready" | "error" = status;
+    assert.ok(validStatus);
+    assert.ok(Array.isArray(messages));
+  },
+});
+assert.equal(browserChat.status, "ready");
 
 console.log("external consumer fixture passed");

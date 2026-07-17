@@ -1,0 +1,44 @@
+{
+  "name": "@jeremie/chat-client",
+  "version": "0.1.0",
+  "description": "Framework-neutral browser chat state and transport for the portable chat protocol.",
+  "license": "MIT",
+  "author": "Jérémie Alcaraz",
+  "repository": {
+    "type": "git",
+    "url": "http://host.tailnet.example:3000/jeremiealcaraz/ai-chat-sdk.git",
+    "directory": "packages/chat-client"
+  },
+  "homepage": "http://host.tailnet.example:3000/jeremiealcaraz/ai-chat-sdk",
+  "bugs": "http://host.tailnet.example:3000/jeremiealcaraz/ai-chat-sdk/issues",
+  "type": "module",
+  "sideEffects": false,
+  "engines": { "node": ">=22.23.1" },
+  "publishConfig": {
+    "registry": "http://host.tailnet.example:3000/api/packages/jeremiealcaraz/npm/"
+  },
+  "files": ["dist"],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json --watch --preserveWatchOutput",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test test/*.test.ts",
+    "prepack": "pnpm build"
+  },
+  "peerDependencies": {
+    "ai": ">=7.0.26 <8"
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.1",
+    "ai": "7.0.26",
+    "typescript": "5.9.3"
+  }
+}

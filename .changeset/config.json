@@ -1,0 +1,18 @@
+{
+  "$schema": "https://unpkg.com/@changesets/config@3.1.2/schema.json",
+  "changelog": false,
+  "commit": false,
+  "fixed": [[
+    "@jeremie/chat-core",
+    "@jeremie/chat-ai-sdk",
+    "@jeremie/chat-http",
+    "@jeremie/chat-hono",
+    "@jeremie/chat-client"
+  ]],
+  "linked": [],
+  "access": "restricted",
+  "baseBranch": "main",
+  "updateInternalDependencies": "patch",
+  "bumpVersionsWithWorkspaceProtocolOnly": true,
+  "ignore": []
+}

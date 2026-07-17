@@ -1,0 +1,37 @@
+# Compatibility policy
+
+## Versioning
+
+All published packages form one fixed Changesets release group and always share the same version. Consumers may therefore upgrade the platform as one unit.
+
+Before `1.0.0`, minor releases may contain breaking public-contract changes and patch releases remain backward compatible. From `1.0.0`, the project follows Semantic Versioning: breaking public API or wire-protocol changes require a major release, backward-compatible features a minor release, and fixes a patch release.
+
+A breaking change includes:
+
+- removing or narrowing an exported TypeScript contract;
+- changing the portable HTTP request/error envelope or stream semantics;
+- changing plugin, bridge, cancellation, or tool execution behavior incompatibly;
+- dropping a supported Node, AI SDK, Hono, or Astro major.
+
+## Runtime support
+
+| Surface | Supported range |
+| --- | --- |
+| Node.js | `>=22.23.1` (CI: active LTS majors 22 and 24) |
+| AI SDK peer | `>=7.0.26 <8` |
+| Hono peer | `^4.12.0` |
+| Astro reference | Astro 7 with `@astrojs/node` 11 |
+| Module format | ESM with TypeScript declarations |
+
+`@jeremie/chat-ai-sdk` and `@jeremie/chat-client` declare AI SDK as a peer dependency so a consumer owns one runtime version. Provider packages remain application dependencies.
+
+## Compatibility guards
+
+- API Extractor reports under `packages/*/etc/` review exported type changes.
+- The strict external fixture installs generated tarballs rather than workspace links.
+- Release policy tests enforce fixed versions, peer ranges, package metadata, Node support, exports, declarations, and embedded JavaScript source maps.
+- Gitea CI runs checks, tests, builds, and consumer installation on both supported Node majors.
+
+## Source maps
+
+Published tarballs include JavaScript source maps with embedded `sourcesContent` alongside `.d.ts` declarations. Declaration maps are intentionally omitted because source directories are not published; this avoids shipping maps that point to missing files while keeping tarballs small.

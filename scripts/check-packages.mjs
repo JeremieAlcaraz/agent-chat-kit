@@ -54,57 +54,59 @@ async function findTarball(fragment) {
 
 const expectedEntries = {
   "@jeremie/chat-core": [
+    "package/LICENSE",
     "package/README.md",
     "package/dist/contracts.d.ts",
-    "package/dist/contracts.d.ts.map",
     "package/dist/contracts.js",
     "package/dist/contracts.js.map",
     "package/dist/errors.d.ts",
-    "package/dist/errors.d.ts.map",
     "package/dist/errors.js",
     "package/dist/errors.js.map",
     "package/dist/index.d.ts",
-    "package/dist/index.d.ts.map",
     "package/dist/index.js",
     "package/dist/index.js.map",
     "package/dist/runtime.d.ts",
-    "package/dist/runtime.d.ts.map",
     "package/dist/runtime.js",
     "package/dist/runtime.js.map",
     "package/package.json",
   ],
   "@jeremie/chat-ai-sdk": [
+    "package/LICENSE",
     "package/README.md",
     "package/dist/index.d.ts",
-    "package/dist/index.d.ts.map",
     "package/dist/index.js",
     "package/dist/index.js.map",
     "package/dist/runtime.d.ts",
-    "package/dist/runtime.d.ts.map",
     "package/dist/runtime.js",
     "package/dist/runtime.js.map",
     "package/package.json",
   ],
   "@jeremie/chat-http": [
+    "package/LICENSE",
     "package/README.md",
     "package/dist/errors.d.ts",
-    "package/dist/errors.d.ts.map",
     "package/dist/errors.js",
     "package/dist/errors.js.map",
     "package/dist/handler.d.ts",
-    "package/dist/handler.d.ts.map",
     "package/dist/handler.js",
     "package/dist/handler.js.map",
     "package/dist/index.d.ts",
-    "package/dist/index.d.ts.map",
     "package/dist/index.js",
     "package/dist/index.js.map",
     "package/package.json",
   ],
   "@jeremie/chat-hono": [
+    "package/LICENSE",
     "package/README.md",
     "package/dist/index.d.ts",
-    "package/dist/index.d.ts.map",
+    "package/dist/index.js",
+    "package/dist/index.js.map",
+    "package/package.json",
+  ],
+  "@jeremie/chat-client": [
+    "package/LICENSE",
+    "package/README.md",
+    "package/dist/index.d.ts",
     "package/dist/index.js",
     "package/dist/index.js.map",
     "package/package.json",
@@ -145,7 +147,7 @@ try {
   await mkdir(artifacts, { recursive: true });
 
   // Prove that package builds remove obsolete output before packing.
-  for (const packageDirectory of ["chat-core", "chat-ai-sdk", "chat-http", "chat-hono"]) {
+  for (const packageDirectory of ["chat-core", "chat-ai-sdk", "chat-http", "chat-hono", "chat-client"]) {
     const dist = join(root, "packages", packageDirectory, "dist");
     await mkdir(dist, { recursive: true });
     await writeFile(join(dist, "stale-file-that-must-not-ship.js"), "throw new Error('stale');\n");
@@ -155,18 +157,24 @@ try {
   run(pnpm, ["--filter", "@jeremie/chat-ai-sdk", "pack", "--pack-destination", artifacts]);
   run(pnpm, ["--filter", "@jeremie/chat-http", "pack", "--pack-destination", artifacts]);
   run(pnpm, ["--filter", "@jeremie/chat-hono", "pack", "--pack-destination", artifacts]);
+  run(pnpm, ["--filter", "@jeremie/chat-client", "pack", "--pack-destination", artifacts]);
 
   const coreTarball = await findTarball("chat-core");
   const aiSdkTarball = await findTarball("chat-ai-sdk");
   const httpTarball = await findTarball("chat-http");
   const honoTarball = await findTarball("chat-hono");
+  const clientTarball = await findTarball("chat-client");
   const coreManifest = await inspectTarball(coreTarball, "@jeremie/chat-core");
   const aiSdkManifest = await inspectTarball(aiSdkTarball, "@jeremie/chat-ai-sdk");
   const httpManifest = await inspectTarball(httpTarball, "@jeremie/chat-http");
   const honoManifest = await inspectTarball(honoTarball, "@jeremie/chat-hono");
+  const clientManifest = await inspectTarball(clientTarball, "@jeremie/chat-client");
 
   if (aiSdkManifest.dependencies?.["@jeremie/chat-core"] !== coreManifest.version) {
     throw new Error("chat-ai-sdk does not depend on the packed chat-core version");
+  }
+  if (aiSdkManifest.peerDependencies?.ai !== ">=7.0.26 <8") {
+    throw new Error("chat-ai-sdk has an unexpected AI SDK peer range");
   }
   if (httpManifest.dependencies?.["@jeremie/chat-core"] !== coreManifest.version) {
     throw new Error("chat-http does not depend on the packed chat-core version");
@@ -174,35 +182,42 @@ try {
   if (honoManifest.dependencies?.["@jeremie/chat-http"] !== httpManifest.version) {
     throw new Error("chat-hono does not depend on the packed chat-http version");
   }
+  if (clientManifest.peerDependencies?.ai !== ">=7.0.26 <8") {
+    throw new Error("chat-client has an unexpected AI SDK peer range");
+  }
 
-  await cp(fixture, consumer, { recursive: true });
-  const templatePath = join(consumer, "package.template.json");
-  const manifest = JSON.parse(await readFile(templatePath, "utf8"));
   const localCore = `file:${coreTarball.replaceAll("\\", "/")}`;
   const localHttp = `file:${httpTarball.replaceAll("\\", "/")}`;
-  manifest.dependencies["@jeremie/chat-core"] = localCore;
-  manifest.dependencies["@jeremie/chat-ai-sdk"] = `file:${aiSdkTarball.replaceAll("\\", "/")}`;
-  manifest.dependencies["@jeremie/chat-http"] = localHttp;
-  manifest.dependencies["@jeremie/chat-hono"] = `file:${honoTarball.replaceAll("\\", "/")}`;
-  await writeFile(join(consumer, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
-  // The packed AI SDK correctly references the publishable core version.
-  // Until both packages exist in a registry, force that transitive dependency
-  // to the exact local tarball under test. pnpm 11 reads overrides here.
-  await writeFile(
-    join(consumer, "pnpm-workspace.yaml"),
-    `packages:\n  - "."\n\noverrides:\n  "@jeremie/chat-core": "${localCore}"\n  "@jeremie/chat-http": "${localHttp}"\n`,
-  );
-  await rm(templatePath);
 
-  console.log("\nConsumer fixture copied to:");
-  console.log(consumer);
-  console.log("It now depends only on the generated package tarballs.");
+  async function validateConsumer(directory, aiVersion, executeFixture) {
+    await cp(fixture, directory, { recursive: true });
+    const templatePath = join(directory, "package.template.json");
+    const manifest = JSON.parse(await readFile(templatePath, "utf8"));
+    manifest.dependencies.ai = aiVersion;
+    manifest.dependencies["@jeremie/chat-core"] = localCore;
+    manifest.dependencies["@jeremie/chat-ai-sdk"] = `file:${aiSdkTarball.replaceAll("\\", "/")}`;
+    manifest.dependencies["@jeremie/chat-http"] = localHttp;
+    manifest.dependencies["@jeremie/chat-hono"] = `file:${honoTarball.replaceAll("\\", "/")}`;
+    manifest.dependencies["@jeremie/chat-client"] = `file:${clientTarball.replaceAll("\\", "/")}`;
+    await writeFile(join(directory, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+    // Packed internal dependencies use publishable versions. Override them to
+    // the exact local tarballs while the release is not yet in the registry.
+    await writeFile(
+      join(directory, "pnpm-workspace.yaml"),
+      `packages:\n  - "."\n\noverrides:\n  "@jeremie/chat-core": "${localCore}"\n  "@jeremie/chat-http": "${localHttp}"\n`,
+    );
+    await rm(templatePath);
 
-  run(pnpm, ["install", "--no-frozen-lockfile"], consumer);
-  run(pnpm, ["run", "check"], consumer);
-  run(pnpm, ["run", "start"], consumer);
+    console.log(`\nConsumer fixture with ai@${aiVersion}: ${directory}`);
+    run(pnpm, ["install", "--no-frozen-lockfile"], directory);
+    run(pnpm, ["run", "check"], directory);
+    if (executeFixture) run(pnpm, ["run", "start"], directory);
+  }
 
-  console.log("\n✓ Packaged external consumer validation passed");
+  await validateConsumer(consumer, "7.0.26", true);
+  await validateConsumer(join(workspace, "consumer-ai-latest"), "7.0.31", false);
+
+  console.log("\n✓ Packaged external consumer validation passed for minimum and latest AI SDK 7");
   if (keep) console.log(`Kept temporary consumer at ${consumer}`);
 } finally {
   if (!keep) await rm(workspace, { recursive: true, force: true });

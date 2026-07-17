@@ -36,6 +36,7 @@
   ],
   "exclude": [
     "node_modules",
-    "test/fixtures/consumer"
+    "test/fixtures/consumer",
+    "examples/astro-chat/test"
   ]
 }

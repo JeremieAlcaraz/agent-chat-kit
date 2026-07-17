@@ -2,7 +2,21 @@
   "name": "@jeremie/chat-http",
   "version": "0.1.0",
   "description": "Portable Web Request/Response protocol adapter for @jeremie/chat-core.",
+  "license": "MIT",
+  "author": "Jérémie Alcaraz",
+  "repository": {
+    "type": "git",
+    "url": "http://host.tailnet.example:3000/jeremiealcaraz/ai-chat-sdk.git",
+    "directory": "packages/chat-http"
+  },
+  "homepage": "http://host.tailnet.example:3000/jeremiealcaraz/ai-chat-sdk",
+  "bugs": "http://host.tailnet.example:3000/jeremiealcaraz/ai-chat-sdk/issues",
   "type": "module",
+  "sideEffects": false,
+  "engines": { "node": ">=22.23.1" },
+  "publishConfig": {
+    "registry": "http://host.tailnet.example:3000/api/packages/jeremiealcaraz/npm/"
+  },
   "files": ["dist"],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

@@ -1,7 +1,9 @@
 node_modules/
 .next/
 packages/*/dist/
+packages/*/temp/
 examples/*/dist/
+examples/*/.astro/
 *.tsbuildinfo
 .env.local
 .DS_Store

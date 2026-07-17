@@ -72,3 +72,6 @@ jobs:
 
       - name: Validate packaged external consumer
         run: pnpm packages:consumer
+
+      - name: Dry-run fixed-version package publication
+        run: pnpm release:dry-run
