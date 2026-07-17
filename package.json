@@ -6,16 +6,18 @@
   "packageManager": "pnpm@11.5.0",
   "scripts": {
     "packages:build": "pnpm --filter './packages/**' --if-present build",
+    "examples:build": "pnpm --filter './examples/**' --if-present build",
     "packages:consumer": "node scripts/check-packages.mjs",
     "dev": "pnpm packages:build && node scripts/dev.mjs",
-    "build": "pnpm packages:build && next build",
-    "check": "pnpm packages:build && pnpm --filter './packages/**' --if-present check && tsc --noEmit",
-    "test": "pnpm packages:build && pnpm --filter './packages/**' --if-present test && node --test test/*.test.cjs test/*.test.mjs"
+    "build": "pnpm packages:build && pnpm examples:build && next build",
+    "check": "pnpm packages:build && pnpm examples:build && pnpm --filter './packages/**' --if-present check && pnpm --filter './examples/**' --if-present check && tsc --noEmit",
+    "test": "pnpm packages:build && pnpm examples:build && pnpm --filter './packages/**' --if-present test && pnpm --filter './examples/**' --if-present test && node --test test/*.test.cjs test/*.test.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai": "4.0.13",
     "@jeremie/chat-ai-sdk": "workspace:*",
     "@jeremie/chat-core": "workspace:*",
+    "@jeremie/chat-http": "workspace:*",
     "@ai-sdk/react": "4.0.27",
     "@base-ui/react": "^1.6.0",
     "@streamdown/cjk": "^1.0.3",

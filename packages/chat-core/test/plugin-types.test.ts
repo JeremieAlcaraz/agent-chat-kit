@@ -24,5 +24,6 @@ test("plugin preparation inputs are exposed as readonly", () => {
     resource: { id: "project-1" },
     context: { profile: { name: "Apollo" } },
     messages: [],
+    metadata: {},
   });
 });

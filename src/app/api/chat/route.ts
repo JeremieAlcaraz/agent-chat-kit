@@ -1,6 +1,6 @@
 import { openai } from "@ai-sdk/openai";
 import { createAiSdkUIMessageResponse } from "@jeremie/chat-ai-sdk";
-import { z } from "zod";
+import { createChatHttpHandler } from "@jeremie/chat-http";
 import {
   giftAssistantResourceSchema,
   giftAssistantRuntime,
@@ -8,22 +8,14 @@ import {
 
 export const maxDuration = 30;
 
-const requestSchema = z.object({
-  resource: giftAssistantResourceSchema,
-  messages: z.unknown(),
+export const POST = createChatHttpHandler({
+  resourceSchema: giftAssistantResourceSchema,
+  resolveActor: () => ({ id: "local-demo-user" }),
+  execute: ({ actor, resource, messages, abortSignal, metadata }) =>
+    createAiSdkUIMessageResponse({
+      runtime: giftAssistantRuntime,
+      request: { actor, resource, messages, abortSignal, metadata },
+      model: openai(process.env.OPENAI_MODEL ?? "gpt-4.1-mini"),
+      maxSteps: 3,
+    }),
 });
-
-export async function POST(request: Request) {
-  const body = requestSchema.parse(await request.json());
-
-  return createAiSdkUIMessageResponse({
-    runtime: giftAssistantRuntime,
-    request: {
-      actor: { id: "local-demo-user" },
-      resource: body.resource,
-      messages: body.messages,
-    },
-    model: openai(process.env.OPENAI_MODEL ?? "gpt-4.1-mini"),
-    maxSteps: 3,
-  });
-}

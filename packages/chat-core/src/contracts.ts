@@ -10,6 +10,8 @@ export type DeepReadonly<T> = T extends (...args: any[]) => unknown
       ? { readonly [Key in keyof T]: DeepReadonly<T[Key]> }
       : T;
 
+export type ChatExecutionMetadata = DeepReadonly<Record<string, unknown>>;
+
 /** Minimal validation contract implemented by Zod and other schema libraries. */
 export type ChatSchema<T> = {
   parse(value: unknown): T;
@@ -23,6 +25,9 @@ export type ChatToolExecutionContext<Actor, Resource, Context> = {
   actor: Actor;
   resource: Resource;
   context: Context;
+  abortSignal?: AbortSignal;
+  toolCallId: string;
+  metadata: ChatExecutionMetadata;
 };
 
 export type ChatToolDefinition<
@@ -60,6 +65,8 @@ export type ChatPlugin<Actor, Resource, Context, Message> = {
     readonly resource: DeepReadonly<Resource>;
     readonly context: DeepReadonly<Context>;
     readonly messages: readonly DeepReadonly<Message>[];
+    readonly abortSignal?: AbortSignal;
+    readonly metadata: ChatExecutionMetadata;
   }) => MaybePromise<void>;
 };
 
@@ -83,7 +90,12 @@ export type ChatDomainAdapter<
  * canonical domain data before the model sees any context.
  */
 export type ChatBridge<Actor, Resource> = {
-  loadContext(input: { actor: Actor; resource: Resource }): MaybePromise<unknown>;
+  loadContext(input: {
+    actor: Actor;
+    resource: Resource;
+    abortSignal?: AbortSignal;
+    metadata: ChatExecutionMetadata;
+  }): MaybePromise<unknown>;
 };
 
 export type ChatRuntime<
@@ -101,6 +113,8 @@ export type PrepareChatRequest<Actor, Resource, Message> = {
   actor: Actor;
   resource: Resource;
   messages: Message[];
+  abortSignal?: AbortSignal;
+  metadata?: ChatExecutionMetadata;
 };
 
 export type PreparedChatRequest<
@@ -116,6 +130,8 @@ export type PreparedChatRequest<
   messages: Message[];
   systemPrompt: string;
   tools: Tools;
+  abortSignal?: AbortSignal;
+  metadata: ChatExecutionMetadata;
 };
 
 export function defineChatAdapter<

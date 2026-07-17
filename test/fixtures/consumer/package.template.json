@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "ai": "7.0.26",
+    "hono": "4.12.30",
     "zod": "4.4.3"
   },
   "devDependencies": {

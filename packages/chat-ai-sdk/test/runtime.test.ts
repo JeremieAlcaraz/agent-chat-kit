@@ -4,6 +4,8 @@ import {
   ChatMessageValidationError,
   defineChatAdapter,
   defineChatRuntime,
+  type ChatToolExecutionContext,
+  type ChatToolSet,
 } from "@jeremie/chat-core";
 import type { UIMessage } from "ai";
 import { z } from "zod";
@@ -56,14 +58,55 @@ test("converts neutral tool definitions to AI SDK tools", async () => {
     actor: "user-1",
     resource: { id: "project-1" },
     context: { name: "Apollo" },
+    metadata: {},
   }));
 
   assert.equal(tools.renameProject.description, "Rename the project.");
   assert.ok(tools.renameProject.inputSchema);
   assert.deepEqual(
-    await tools.renameProject.execute?.({ name: "Gemini" }, {} as never),
+    await tools.renameProject.execute?.(
+      { name: "Gemini" },
+      { toolCallId: "call-1", messages: [], context: undefined } as never,
+    ),
     { input: { name: "Gemini" }, project: "Apollo" },
   );
+});
+
+test("propagates abort signal, tool call id, and metadata to server tools", async () => {
+  const controller = new AbortController();
+  let observed: ChatToolExecutionContext<Actor, Resource, Context> | undefined;
+  const serverDefinitions: ChatToolSet<Actor, Resource, Context> = {
+    serverAction: {
+      description: "Execute a server action.",
+      inputSchema: z.object({ value: z.string() }),
+      outputSchema: z.string(),
+      execute(input, execution) {
+        observed = execution;
+        return input.value;
+      },
+    },
+  };
+  const tools = toAiSdkTools(serverDefinitions, () => ({
+    actor: "user-1",
+    resource: { id: "project-1" },
+    context: { name: "Apollo" },
+    abortSignal: controller.signal,
+    metadata: { traceId: "trace-1" },
+  }));
+
+  await tools.serverAction.execute?.(
+    { value: "done" },
+    {
+      toolCallId: "tool-call-1",
+      messages: [],
+      abortSignal: controller.signal,
+      context: undefined,
+    } as never,
+  );
+
+  assert.equal(observed?.abortSignal, controller.signal);
+  assert.equal(observed?.toolCallId, "tool-call-1");
+  assert.equal(observed?.metadata.traceId, "trace-1");
 });
 
 test("validates untrusted UI messages before preparation", async () => {

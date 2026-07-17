@@ -6,6 +6,8 @@ The package owns adapters, application bridges, plugins, tools, context validati
 
 Plugins are ordered prompt/lifecycle extensions: their names must be unique, they run in array order, and their preparation hooks receive deeply readonly inputs for side-effect-only observation. In v0.1, tools belong to the domain adapter rather than plugins.
 
+Bridges, plugins, prepared requests, and server tools receive portable request metadata and `AbortSignal` cancellation. Tool execution additionally receives the provider-independent tool-call identifier.
+
 ```ts
 import { defineChatAdapter, defineChatRuntime } from "@jeremie/chat-core";
 

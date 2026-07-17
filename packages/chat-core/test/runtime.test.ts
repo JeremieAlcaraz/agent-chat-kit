@@ -63,6 +63,57 @@ test("prepares canonical context, prompts, and tools", async () => {
   assert.deepEqual(Object.keys(prepared.tools), ["rememberDecision"]);
 });
 
+test("propagates abort signals and metadata through bridge and plugins", async () => {
+  const runtime = createRuntime();
+  const controller = new AbortController();
+  const observed: Array<{ signal?: AbortSignal; requestId?: unknown }> = [];
+  runtime.bridge.loadContext = ({ abortSignal, metadata }) => {
+    observed.push({ signal: abortSignal, requestId: metadata.requestId });
+    return { projectName: "Apollo" };
+  };
+  runtime.adapter.plugins = [{
+    name: "observability",
+    beforePrepare: ({ abortSignal, metadata }) => {
+      observed.push({ signal: abortSignal, requestId: metadata.requestId });
+    },
+  }];
+
+  const prepared = await prepareChatRequest(runtime, {
+    actor: "user-1",
+    resource: { projectId: "p1" },
+    messages: [],
+    abortSignal: controller.signal,
+    metadata: { requestId: "request-1" },
+  });
+
+  assert.equal(prepared.abortSignal, controller.signal);
+  assert.equal(prepared.metadata.requestId, "request-1");
+  assert.deepEqual(observed, [
+    { signal: controller.signal, requestId: "request-1" },
+    { signal: controller.signal, requestId: "request-1" },
+  ]);
+});
+
+test("lets bridges reject aborted preparation", async () => {
+  const runtime = createRuntime();
+  const controller = new AbortController();
+  controller.abort(new Error("client disconnected"));
+  runtime.bridge.loadContext = ({ abortSignal }) => {
+    abortSignal?.throwIfAborted();
+    return { projectName: "Apollo" };
+  };
+
+  await assert.rejects(
+    prepareChatRequest(runtime, {
+      actor: "user-1",
+      resource: { projectId: "p1" },
+      messages: [],
+      abortSignal: controller.signal,
+    }),
+    /client disconnected/,
+  );
+});
+
 test("wraps invalid bridge context", async () => {
   const runtime = createRuntime();
   runtime.bridge.loadContext = () => null;

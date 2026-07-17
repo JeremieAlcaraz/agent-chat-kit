@@ -20,6 +20,22 @@ processes:
     availability:
       restart: "on_failure"
 
+  chat-http-watch:
+    command: "pnpm --filter @jeremie/chat-http dev"
+    depends_on:
+      packages-build:
+        condition: process_completed_successfully
+    availability:
+      restart: "on_failure"
+
+  chat-hono-watch:
+    command: "pnpm --filter @jeremie/chat-hono dev"
+    depends_on:
+      packages-build:
+        condition: process_completed_successfully
+    availability:
+      restart: "on_failure"
+
   web:
     command: "pnpm exec next dev -p 3201"
     depends_on:
@@ -28,6 +44,8 @@ processes:
       chat-core-watch:
         condition: process_started
       chat-ai-sdk-watch:
+        condition: process_started
+      chat-http-watch:
         condition: process_started
     availability:
       restart: "on_failure"

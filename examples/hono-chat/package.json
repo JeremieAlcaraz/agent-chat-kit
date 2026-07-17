@@ -1,0 +1,27 @@
+{
+  "name": "@jeremie/hono-chat-example",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/server.js",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/openai": "4.0.13",
+    "@hono/node-server": "2.0.10",
+    "@jeremie/chat-ai-sdk": "workspace:*",
+    "@jeremie/chat-core": "workspace:*",
+    "@jeremie/chat-hono": "workspace:*",
+    "@jeremie/chat-http": "workspace:*",
+    "ai": "7.0.26",
+    "hono": "4.12.30",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.1",
+    "typescript": "5.9.3"
+  }
+}
