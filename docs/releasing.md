@@ -34,7 +34,7 @@ pnpm add @jeremie/chat-client          # framework-neutral browser client
 
 1. Add a changeset for package behavior changes with `pnpm changeset`.
 2. Run `pnpm release:version`, review the fixed-version package updates, and commit them.
-3. Run the full validation suite and `pnpm release:dry-run`.
+3. Run the full validation suite and `pnpm release:dry-run`. The dry run validates each generated tarball locally and performs no registry lookup or mutation.
 4. Tag the exact shared package version, for example `v0.2.0`.
 5. Push the commit and tag. `.gitea/workflows/release.yml` validates the tag, consumed changesets, package contents, public API reports, and external consumer before publishing.
 

@@ -81,6 +81,33 @@ test("resumes matching versions, publishes missing packages, then promotes lates
   }
 });
 
+test("accepts semantically identical packages when tarball metadata changes", async () => {
+  const fixture = await fixturePackages();
+  const calls = [];
+  const compared = [];
+  try {
+    await publishPackageGroup({
+      releasePackages: fixture.packages,
+      registry: "https://gitea.test/api/packages/user/npm/",
+      dryRun: false,
+      execute: (_command, args) => {
+        calls.push(args);
+        if (args[0] === "view") return commandResult(0, "sha512-different-tar-metadata");
+        return commandResult(0);
+      },
+      compareExistingPackage: async (packageInfo) => {
+        compared.push(packageInfo.name);
+        return true;
+      },
+    });
+    assert.deepEqual(compared, ["@jeremie/first", "@jeremie/second"]);
+    assert.equal(calls.some((args) => args[0] === "publish"), false);
+    assert.equal(calls.filter((args) => args[0] === "dist-tag").length, 2);
+  } finally {
+    await rm(fixture.directory, { recursive: true, force: true });
+  }
+});
+
 test("rejects integrity drift and leaves latest untouched", async () => {
   const fixture = await fixturePackages();
   const calls = [];
@@ -187,7 +214,7 @@ test("dry-run performs no lookup or tag mutation", async () => {
         return commandResult(0);
       },
     });
-    assert.deepEqual(calls.map((args) => args[0]), ["publish", "publish"]);
+    assert.deepEqual(calls.map((args) => args[0]), ["pack", "pack"]);
     assert.equal(calls.every((args) => args.includes("--dry-run")), true);
   } finally {
     await rm(fixture.directory, { recursive: true, force: true });

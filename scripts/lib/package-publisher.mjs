@@ -42,19 +42,17 @@ export async function publishPackageGroup({
   dryRun,
   execute,
   readTarball = readFile,
+  compareExistingPackage,
 }) {
   for (const packageInfo of releasePackages) {
     if (dryRun) {
       const result = execute("npm", [
-        "publish",
+        "pack",
         packageInfo.tarballPath,
-        "--registry",
-        registry,
-        "--tag",
-        "release-dry-run",
         "--dry-run",
+        "--ignore-scripts",
       ]);
-      assertCommand(packageInfo.name, "dry-run publication", result);
+      assertCommand(packageInfo.name, "dry-run package validation", result);
       continue;
     }
 
@@ -71,7 +69,10 @@ export async function publishPackageGroup({
     const lookup = classifyIntegrityLookup(packageInfo.name, lookupResult);
     if (lookup.kind === "found") {
       if (lookup.integrity !== localIntegrity) {
-        throw new Error(`${packageInfo.name}@${packageInfo.version} already exists with different contents`);
+        const semanticallyEqual = await compareExistingPackage?.(packageInfo);
+        if (!semanticallyEqual) {
+          throw new Error(`${packageInfo.name}@${packageInfo.version} already exists with different contents`);
+        }
       }
       continue;
     }

@@ -4,6 +4,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import process from "node:process";
 import { publishPackageGroup } from "./lib/package-publisher.mjs";
+import { packageContentDigest } from "./lib/package-tarball.mjs";
 import { loadReleaseConfig } from "./release-config.mjs";
 
 const packageDirectories = ["chat-core", "chat-ai-sdk", "chat-http", "chat-hono", "chat-client"];
@@ -25,6 +26,33 @@ function execute(command, args, options = {}) {
 function run(command, args) {
   const result = execute(command, args);
   if (result.status !== 0) process.exit(result.status ?? 1);
+}
+
+async function compareExistingPackage(packageInfo) {
+  const existingDirectory = await mkdtemp(path.join(tmpdir(), "ai-chat-sdk-existing-"));
+  try {
+    const result = execute("npm", [
+      "pack",
+      `${packageInfo.name}@${packageInfo.version}`,
+      "--pack-destination",
+      existingDirectory,
+      "--registry",
+      config.registry,
+      "--ignore-scripts",
+    ], { capture: true });
+    if (result.status !== 0) {
+      throw new Error(`Unable to download existing ${packageInfo.name}@${packageInfo.version} for comparison.`);
+    }
+    const existingTarball = (await readdir(existingDirectory)).find((file) => file.endsWith(".tgz"));
+    if (!existingTarball) throw new Error(`Registry comparison tarball is missing for ${packageInfo.name}.`);
+    const [localDigest, existingDigest] = await Promise.all([
+      packageContentDigest(packageInfo.tarballPath),
+      packageContentDigest(path.join(existingDirectory, existingTarball)),
+    ]);
+    return localDigest === existingDigest;
+  } finally {
+    await rm(existingDirectory, { recursive: true, force: true });
+  }
 }
 
 try {
@@ -51,6 +79,7 @@ try {
     registry: config.registry,
     dryRun,
     execute,
+    compareExistingPackage,
   });
 } finally {
   await rm(destination, { recursive: true, force: true });
