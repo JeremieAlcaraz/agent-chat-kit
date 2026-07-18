@@ -2,9 +2,17 @@ import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 import { satisfies, valid } from "semver";
+import {
+  AI_SDK_LATEST_TESTED_VERSION,
+  AI_SDK_MIN_VERSION,
+  AI_SDK_PEER_RANGE,
+  SUPPORTED_NODE_RANGE,
+} from "./compatibility-policy.mjs";
+import { loadReleaseConfig } from "./release-config.mjs";
 
 const packageDirectories = ["chat-core", "chat-ai-sdk", "chat-http", "chat-hono", "chat-client"];
-const expectedRegistry = "http://host.tailnet.example:3000/api/packages/jeremiealcaraz/npm/";
+const releaseConfig = loadReleaseConfig({});
+const expectedRegistry = releaseConfig.registry;
 const manifests = [];
 const changesetConfig = JSON.parse(await readFile(path.join(".changeset", "config.json"), "utf8"));
 
@@ -18,8 +26,11 @@ for (const directory of packageDirectories) {
   }
   if (manifest.private) throw new Error(`${manifest.name} must be publishable`);
   if (manifest.license !== "MIT") throw new Error(`${manifest.name} must use the repository MIT license`);
-  if (manifest.engines?.node !== ">=22.23.1") throw new Error(`${manifest.name} has an unexpected Node support range`);
+  if (manifest.engines?.node !== SUPPORTED_NODE_RANGE) throw new Error(`${manifest.name} has an unexpected Node support range`);
   if (manifest.publishConfig?.registry !== expectedRegistry) throw new Error(`${manifest.name} has an unexpected registry`);
+  if (manifest.repository?.url !== releaseConfig.repositoryGitUrl) throw new Error(`${manifest.name} has an unexpected repository URL`);
+  if (manifest.homepage !== releaseConfig.repositoryUrl) throw new Error(`${manifest.name} has an unexpected homepage`);
+  if (manifest.bugs !== `${releaseConfig.repositoryUrl}/issues`) throw new Error(`${manifest.name} has an unexpected issue tracker URL`);
   if (manifest.sideEffects !== false) throw new Error(`${manifest.name} must declare sideEffects=false`);
   if (manifest.exports?.["."]?.types !== "./dist/index.d.ts") throw new Error(`${manifest.name} must export declarations first`);
   if (manifest.exports?.["."]?.default !== "./dist/index.js") throw new Error(`${manifest.name} must export ESM runtime code`);
@@ -38,6 +49,10 @@ for (const directory of packageDirectories) {
   }
 }
 
+if (changesetConfig.privatePackages !== false) {
+  throw new Error("Changesets must not version private examples");
+}
+
 const expectedPackageNames = manifests.map((manifest) => manifest.name).toSorted();
 const fixedGroup = changesetConfig.fixed?.[0]?.toSorted();
 if (JSON.stringify(fixedGroup) !== JSON.stringify(expectedPackageNames)) {
@@ -52,7 +67,12 @@ if (!valid(version)) throw new Error(`Invalid package version: ${version}`);
 for (const packageName of ["@jeremie/chat-ai-sdk", "@jeremie/chat-client"]) {
   const manifest = manifests.find((candidate) => candidate.name === packageName);
   const range = manifest?.peerDependencies?.ai;
-  if (!range || !satisfies("7.0.26", range) || !satisfies("7.0.31", range) || satisfies("8.0.0", range)) {
+  if (
+    range !== AI_SDK_PEER_RANGE
+    || !satisfies(AI_SDK_MIN_VERSION, range)
+    || !satisfies(AI_SDK_LATEST_TESTED_VERSION, range)
+    || satisfies("8.0.0", range)
+  ) {
     throw new Error(`${packageName} must support compatible AI SDK 7 releases and reject AI SDK 8`);
   }
   if (manifest.dependencies?.ai) throw new Error(`${packageName} must not install a second AI SDK runtime`);

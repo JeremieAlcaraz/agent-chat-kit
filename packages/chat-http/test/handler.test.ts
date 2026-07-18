@@ -113,6 +113,123 @@ test("maps disconnected requests to a cancellation response", async () => {
   assert.equal((await response.json()).error.code, "request_aborted");
 });
 
+test("rejects declared and streamed bodies above the configured limit", async () => {
+  let actorCalls = 0;
+  const handler = createChatHttpHandler({
+    resourceSchema,
+    limits: { maxBodyBytes: 64 },
+    resolveActor: () => {
+      actorCalls += 1;
+      return { id: "user-1" };
+    },
+    execute: async () => new Response("unused"),
+  });
+
+  const declared = request(
+    { resource: { id: "apollo" }, messages: [] },
+    { headers: { "content-type": "application/json", "content-length": "65" } },
+  );
+  const declaredResponse = await handler(declared);
+  assert.equal(declaredResponse.status, 413);
+  assert.equal((await declaredResponse.json()).error.code, "payload_too_large");
+
+  const streamed = new Request("http://localhost/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("x".repeat(65)));
+        controller.close();
+      },
+    }),
+    duplex: "half",
+  } as RequestInit & { duplex: "half" });
+  const streamedResponse = await handler(streamed);
+  assert.equal(streamedResponse.status, 413);
+  assert.equal((await streamedResponse.json()).error.code, "payload_too_large");
+  assert.equal(actorCalls, 0);
+});
+
+test("accepts a UTF-8 BOM before the JSON envelope", async () => {
+  const handler = createChatHttpHandler({
+    resourceSchema,
+    resolveActor: () => ({ id: "user-1" }),
+    execute: async () => new Response("ok"),
+  });
+  const json = JSON.stringify({ resource: { id: "apollo" }, messages: [] });
+  const response = await handler(new Request("http://localhost/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: `\uFEFF${json}`,
+  }));
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "ok");
+});
+
+test("rejects histories above the configured message limit", async () => {
+  const handler = createChatHttpHandler({
+    resourceSchema,
+    limits: { maxMessages: 2 },
+    resolveActor: () => ({ id: "user-1" }),
+    execute: async () => new Response("unused"),
+  });
+  const response = await handler(request({
+    resource: { id: "apollo" },
+    messages: [{}, {}, {}],
+  }));
+  assert.equal(response.status, 413);
+  assert.equal((await response.json()).error.code, "payload_too_large");
+});
+
+test("normalizes untrusted request IDs", async () => {
+  const handler = createChatHttpHandler({
+    resourceSchema,
+    limits: { maxRequestIdLength: 12 },
+    resolveActor: () => ({ id: "user-1" }),
+    execute: async () => new Response("ok"),
+  });
+  for (const requestId of ["contains spaces", "x".repeat(13), "<script>"]) {
+    const response = await handler(new Request("http://localhost/chat", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-request-id": requestId },
+      body: JSON.stringify({ resource: { id: "apollo" }, messages: [] }),
+    }));
+    const normalized = response.headers.get("x-request-id");
+    assert.notEqual(normalized, requestId);
+    assert.match(normalized ?? "", /^[a-f0-9-]{36}$/u);
+  }
+});
+
+test("aborts while waiting for a streamed request body", async () => {
+  const controller = new AbortController();
+  const handler = createChatHttpHandler({
+    resourceSchema,
+    resolveActor: () => ({ id: "user-1" }),
+    execute: async () => new Response("unused"),
+  });
+  const incoming = new Request("http://localhost/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: new ReadableStream({ start() {} }),
+    signal: controller.signal,
+    duplex: "half",
+  } as RequestInit & { duplex: "half" });
+  const responsePromise = handler(incoming);
+  controller.abort(new DOMException("Disconnected", "AbortError"));
+  const response = await responsePromise;
+  assert.equal(response.status, 499);
+  assert.equal((await response.json()).error.code, "request_aborted");
+});
+
+test("rejects invalid limit configuration at handler creation", () => {
+  assert.throws(() => createChatHttpHandler({
+    resourceSchema,
+    limits: { maxBodyBytes: 0 },
+    resolveActor: () => ({ id: "user-1" }),
+    execute: async () => new Response("unused"),
+  }), /positive safe integer/);
+});
+
 test("supports application-specific error mapping", async () => {
   const handler = createChatHttpHandler({
     resourceSchema,

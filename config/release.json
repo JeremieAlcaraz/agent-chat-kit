@@ -1,0 +1,6 @@
+{
+  "giteaBaseUrl": "http://host.tailnet.example:3000",
+  "owner": "jeremiealcaraz",
+  "repository": "ai-chat-sdk",
+  "packageScope": "@jeremie"
+}

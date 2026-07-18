@@ -3,14 +3,21 @@ import {
   defineChatAdapter,
   defineChatRuntime,
 } from "@jeremie/chat-core";
-import { prepareAiSdkChat } from "@jeremie/chat-ai-sdk";
+import {
+  createAiSdkUIMessageResponse,
+  prepareAiSdkChat,
+} from "@jeremie/chat-ai-sdk";
 import {
   ObservableChat,
   createPortableChatTransport,
 } from "@jeremie/chat-client";
 import { createHonoChatHandler } from "@jeremie/chat-hono";
 import { createChatHttpHandler } from "@jeremie/chat-http";
-import type { UIMessage } from "ai";
+import {
+  simulateReadableStream,
+  type UIMessage,
+} from "ai";
+import { MockLanguageModelV4 } from "ai/test";
 import { Hono } from "hono";
 import { z } from "zod";
 
@@ -18,11 +25,21 @@ type Actor = { id: string };
 type Resource = { projectId: string };
 type Context = { projectName: string };
 
+const serverExecutions: string[] = [];
 const tools = {
   rememberDecision: {
     description: "Remember a project decision in the consuming application.",
     inputSchema: z.object({ decision: z.string() }),
     outputSchema: z.string(),
+  },
+  projectStatus: {
+    description: "Read project status on the server.",
+    inputSchema: z.object({ detail: z.string() }),
+    outputSchema: z.string(),
+    execute({ detail }: { detail: string }) {
+      serverExecutions.push(detail);
+      return `status:${detail}`;
+    },
   },
 };
 
@@ -59,7 +76,7 @@ const result = await prepareAiSdkChat({
 
 assert.equal(result.prepared.context.projectName, "Apollo");
 assert.equal(result.prepared.systemPrompt, "Help with Apollo.");
-assert.deepEqual(Object.keys(result.tools), ["rememberDecision"]);
+assert.deepEqual(Object.keys(result.tools), ["rememberDecision", "projectStatus"]);
 
 const portableHandler = createChatHttpHandler({
   resourceSchema: z.object({ projectId: z.string() }),
@@ -80,11 +97,53 @@ assert.equal(response.headers.get("x-request-id"), "fixture-request");
 assert.equal(response.headers.get("x-fixture-request-id"), "fixture-request");
 assert.equal(await response.text(), "stream-ready");
 
+const usage = {
+  inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined },
+  outputTokens: { total: 1, text: 1, reasoning: undefined },
+};
+const model = new MockLanguageModelV4({
+  doStream: [
+    {
+      stream: simulateReadableStream({
+        chunks: [
+          {
+            type: "tool-call",
+            toolCallId: "status-call-1",
+            toolName: "projectStatus",
+            input: JSON.stringify({ detail: "runtime-matrix" }),
+          },
+          { type: "finish", finishReason: { unified: "tool-calls", raw: undefined }, usage },
+        ],
+      }),
+    },
+    {
+      stream: simulateReadableStream({
+        chunks: [
+          { type: "text-start", id: "text-1" },
+          { type: "text-delta", id: "text-1", delta: "Matrix runtime passed" },
+          { type: "text-end", id: "text-1" },
+          { type: "finish", finishReason: { unified: "stop", raw: undefined }, usage },
+        ],
+      }),
+    },
+  ],
+});
+const streamingHandler = createChatHttpHandler({
+  resourceSchema: z.object({ projectId: z.string() }),
+  resolveActor: () => ({ id: "consumer-user" }),
+  execute: ({ actor, resource, messages, abortSignal, metadata }) =>
+    createAiSdkUIMessageResponse({
+      runtime,
+      request: { actor, resource, messages, abortSignal, metadata },
+      model,
+    }),
+});
 const browserChat = new ObservableChat({
   id: "consumer-browser-chat",
   transport: createPortableChatTransport({
-    api: "/chat",
+    api: "http://consumer.test/chat",
     resource: { projectId: "apollo" },
+    fetch: (input, init) => streamingHandler(new Request(input, init)),
   }),
   onChange({ status, messages }) {
     const validStatus: "submitted" | "streaming" | "ready" | "error" = status;
@@ -92,6 +151,83 @@ const browserChat = new ObservableChat({
     assert.ok(Array.isArray(messages));
   },
 });
+await browserChat.sendMessage({ text: "Run compatibility matrix" });
 assert.equal(browserChat.status, "ready");
+assert.deepEqual(serverExecutions, ["runtime-matrix"]);
+const assistantText = browserChat.messages[1].parts.find((part) => part.type === "text");
+assert.equal(assistantText?.text, "Matrix runtime passed");
+assert.equal(model.doStreamCalls.length, 2);
+
+const clientToolModel = new MockLanguageModelV4({
+  doStream: async () => ({
+    stream: simulateReadableStream({
+      chunks: [
+        {
+          type: "tool-call",
+          toolCallId: "client-call-1",
+          toolName: "rememberDecision",
+          input: JSON.stringify({ decision: "Keep compatibility portable" }),
+        },
+        { type: "finish", finishReason: { unified: "tool-calls", raw: undefined }, usage },
+      ],
+    }),
+  }),
+});
+const clientToolResponse = await createAiSdkUIMessageResponse({
+  runtime,
+  request: {
+    actor: { id: "consumer-user" },
+    resource: { projectId: "apollo" },
+    messages: [{ id: "client-user", role: "user", parts: [{ type: "text", text: "Remember this" }] }],
+  },
+  model: clientToolModel,
+});
+assert.match(await clientToolResponse.text(), /client-call-1/);
+assert.equal(clientToolModel.doStreamCalls.length, 1);
+
+const abortController = new AbortController();
+const cancellationModel = new MockLanguageModelV4({
+  doStream: async () => ({
+    stream: simulateReadableStream({
+      chunks: [
+        { type: "text-start", id: "cancel-text" },
+        { type: "text-delta", id: "cancel-text", delta: "cancel-aware" },
+        { type: "text-end", id: "cancel-text" },
+        { type: "finish", finishReason: { unified: "stop", raw: undefined }, usage },
+      ],
+    }),
+  }),
+});
+const cancellationResponse = await createAiSdkUIMessageResponse({
+  runtime,
+  request: {
+    actor: { id: "consumer-user" },
+    resource: { projectId: "apollo" },
+    messages: [{ id: "cancel-user", role: "user", parts: [{ type: "text", text: "Cancel aware" }] }],
+    abortSignal: abortController.signal,
+  },
+  model: cancellationModel,
+});
+await cancellationResponse.text();
+assert.equal(cancellationModel.doStreamCalls[0].abortSignal, abortController.signal);
+
+const originalConsoleError = console.error;
+console.error = () => {};
+try {
+  const providerFailureResponse = await createAiSdkUIMessageResponse({
+    runtime,
+    request: {
+      actor: { id: "consumer-user" },
+      resource: { projectId: "apollo" },
+      messages: [{ id: "error-user", role: "user", parts: [{ type: "text", text: "Fail safely" }] }],
+    },
+    model: new MockLanguageModelV4({
+      doStream: async () => { throw new Error("matrix provider failure"); },
+    }),
+  });
+  assert.match(await providerFailureResponse.text(), /error/);
+} finally {
+  console.error = originalConsoleError;
+}
 
 console.log("external consumer fixture passed");

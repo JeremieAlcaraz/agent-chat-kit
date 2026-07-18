@@ -9,7 +9,7 @@ Before `1.0.0`, minor releases may contain breaking public-contract changes and 
 A breaking change includes:
 
 - removing or narrowing an exported TypeScript contract;
-- changing the portable HTTP request/error envelope or stream semantics;
+- changing the portable HTTP request/error envelope, default safety limits, or stream semantics;
 - changing plugin, bridge, cancellation, or tool execution behavior incompatibly;
 - dropping a supported Node, AI SDK, Hono, or Astro major.
 
@@ -28,10 +28,14 @@ A breaking change includes:
 ## Compatibility guards
 
 - API Extractor reports under `packages/*/etc/` review exported type changes.
-- The strict external fixture installs generated tarballs rather than workspace links.
+- The strict external fixture installs generated tarballs rather than workspace links and executes the same server-tool/browser-stream lifecycle against AI SDK 7.0.26 and 7.0.31.
 - Release policy tests enforce fixed versions, peer ranges, package metadata, Node support, exports, declarations, and embedded JavaScript source maps.
-- Gitea CI runs checks, tests, builds, and consumer installation on both supported Node majors.
+- Gitea CI runs checks, tests, builds, and consumer installation on both supported Node majors. The weekly scheduled run resolves the newest available AI SDK 7 version and executes the external runtime fixture against it.
+
+If a new AI SDK 7 release fails the scheduled runtime matrix, it is not considered supported until the adapter is fixed. After a passing review, `AI_SDK_LATEST_TESTED_VERSION` is advanced to make that version part of the release baseline. The peer range may be narrowed in a patch release when upstream runtime drift cannot be bridged safely.
 
 ## Source maps
+
+The portable HTTP handler defaults to a 1 MiB body, 100 messages, and normalized request IDs. Consumers that need larger histories must opt in explicitly and should pair that change with tenant quotas and edge rate limiting.
 
 Published tarballs include JavaScript source maps with embedded `sourcesContent` alongside `.d.ts` declarations. Declaration maps are intentionally omitted because source directories are not published; this avoids shipping maps that point to missing files while keeping tarballs small.

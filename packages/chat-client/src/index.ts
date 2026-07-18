@@ -5,6 +5,7 @@ import {
   type ChatState,
   type ChatStatus,
   type HttpChatTransportInitOptions,
+  type PrepareSendMessagesRequest,
   type UIMessage,
 } from "ai";
 
@@ -20,19 +21,46 @@ export type ObservableChatOptions<Message extends UIMessage> = Omit<
 > & {
   messages?: Message[];
   onChange: (snapshot: ObservableChatSnapshot<Message>) => void;
+  /** Receives observer failures without interrupting AI SDK state transitions. */
+  onObserverError?: (error: unknown) => void;
 };
 
 /**
  * Minimal observable state around AI SDK's framework-neutral chat runtime.
- * UI frameworks can subscribe through onChange without pulling React into the package.
+ * Notifications are microtask-batched so observers cannot interrupt internal state changes.
  */
 export class ObservableChat<Message extends UIMessage = UIMessage> extends AbstractChat<Message> {
-  constructor({ messages = [], onChange, ...options }: ObservableChatOptions<Message>) {
+  constructor({
+    messages = [],
+    onChange,
+    onObserverError,
+    ...options
+  }: ObservableChatOptions<Message>) {
     let status: ChatStatus = "ready";
     let error: Error | undefined;
     let currentMessages = [...messages];
+    let notificationQueued = false;
 
-    const notify = () => onChange({ status, error, messages: currentMessages });
+    const reportObserverError = (observerError: unknown) => {
+      try {
+        if (onObserverError) onObserverError(observerError);
+        else console.error("ObservableChat onChange callback failed.", observerError);
+      } catch (reportingError) {
+        console.error("ObservableChat onObserverError callback failed.", reportingError);
+      }
+    };
+    const notify = () => {
+      if (notificationQueued) return;
+      notificationQueued = true;
+      queueMicrotask(() => {
+        notificationQueued = false;
+        try {
+          onChange({ status, error, messages: [...currentMessages] });
+        } catch (observerError) {
+          reportObserverError(observerError);
+        }
+      });
+    };
     const state: ChatState<Message> = {
       get status() {
         return status;
@@ -75,7 +103,7 @@ export class ObservableChat<Message extends UIMessage = UIMessage> extends Abstr
     };
 
     super({ ...options, state });
-    queueMicrotask(notify);
+    notify();
   }
 }
 
@@ -84,25 +112,37 @@ export type PortableChatTransportOptions<
   Message extends UIMessage,
 > = Pick<
   HttpChatTransportInitOptions<Message>,
-  "api" | "credentials" | "headers" | "fetch"
+  "api" | "body" | "credentials" | "headers" | "fetch" | "prepareReconnectToStreamRequest"
 > & {
   resource: Resource | (() => Resource | Promise<Resource>);
+  /** Customize the request while preserving the required resource/messages envelope. */
+  prepareRequest?: PrepareSendMessagesRequest<Message>;
 };
 
 /** Create the AI SDK transport envelope expected by the portable HTTP handler. */
 export function createPortableChatTransport<
   Resource,
   Message extends UIMessage = UIMessage,
->({ resource, ...options }: PortableChatTransportOptions<Resource, Message>) {
+>({
+  resource,
+  prepareRequest,
+  ...options
+}: PortableChatTransportOptions<Resource, Message>) {
   return new DefaultChatTransport<Message>({
     ...options,
-    prepareSendMessagesRequest: async ({ messages }) => ({
-      body: {
-        resource: typeof resource === "function"
-          ? await (resource as () => Resource | Promise<Resource>)()
-          : resource,
-        messages,
-      },
-    }),
+    prepareSendMessagesRequest: async (request) => {
+      const customized = await prepareRequest?.(request);
+      return {
+        ...customized,
+        body: {
+          ...request.body,
+          ...customized?.body,
+          resource: typeof resource === "function"
+            ? await (resource as () => Resource | Promise<Resource>)()
+            : resource,
+          messages: request.messages,
+        },
+      };
+    },
   });
 }

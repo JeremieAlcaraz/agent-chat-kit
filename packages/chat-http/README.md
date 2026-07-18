@@ -38,4 +38,23 @@ Errors use a stable JSON envelope:
 }
 ```
 
-Built-in mappings cover malformed input (`400`), authorization (`403`), missing resources (`404`), client disconnects (`499`), invalid canonical server context (`500`), and unexpected failures (`500`). Internal exception details are not exposed. Applications can add safe domain mappings with `mapError`.
+Built-in mappings cover malformed input (`400`), oversized payloads (`413`), authorization (`403`), missing resources (`404`), client disconnects (`499`), invalid canonical server context (`500`), and unexpected failures (`500`). Internal exception details are not exposed. Applications can add safe domain mappings with `mapError`.
+
+## Production boundaries
+
+The default limits are 1 MiB per JSON body, 100 messages per request, and 128 characters for an incoming request ID. Override them explicitly when needed:
+
+```ts
+createChatHttpHandler({
+  // ...
+  limits: {
+    maxBodyBytes: 2_000_000,
+    maxMessages: 200,
+    maxRequestIdLength: 96,
+  },
+});
+```
+
+Bodies are counted while streaming, not only through `content-length`. Invalid or oversized inbound `x-request-id` values are replaced with a UUID instead of reflected.
+
+Authentication, authorization, CORS, tenant quotas, and rate limiting remain application or edge responsibilities. Apply them before expensive bridge/model work.

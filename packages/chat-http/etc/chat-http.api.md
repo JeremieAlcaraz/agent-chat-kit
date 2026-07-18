@@ -34,7 +34,20 @@ export type ChatHttpHandlerOptions<Actor, Resource> = {
     execute: (input: ChatHttpExecutionInput<Actor, Resource>) => Promise<Response>;
     createMetadata?: (request: Request) => MaybePromise<Record<string, unknown>>;
     mapError?: (error: unknown) => ChatHttpErrorDescriptor | undefined;
+    limits?: Partial<ChatHttpLimits>;
 };
+
+// @public (undocumented)
+export type ChatHttpLimits = {
+    maxBodyBytes: number;
+    maxMessages: number;
+    maxRequestIdLength: number;
+};
+
+// @public (undocumented)
+export class ChatHttpPayloadTooLargeError extends Error {
+    constructor(message: string, options?: ErrorOptions);
+}
 
 // @public (undocumented)
 export class ChatHttpRequestValidationError extends Error {
@@ -43,6 +56,9 @@ export class ChatHttpRequestValidationError extends Error {
 
 // @public (undocumented)
 export function createChatHttpHandler<Actor, Resource>(options: ChatHttpHandlerOptions<Actor, Resource>): ChatHttpHandler;
+
+// @public (undocumented)
+export const DEFAULT_CHAT_HTTP_LIMITS: Readonly<ChatHttpLimits>;
 
 // (No @packageDocumentation comment for this package)
 

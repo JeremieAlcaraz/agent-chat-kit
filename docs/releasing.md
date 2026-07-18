@@ -1,6 +1,13 @@
 # Releasing packages to Gitea
 
-The registry is:
+Canonical release coordinates live in `config/release.json`. Every release script also accepts environment overrides:
+
+- `GITEA_BASE_URL`
+- `GITEA_PACKAGE_OWNER`
+- `GITEA_REPOSITORY_NAME`
+- `GITEA_REGISTRY_URL`
+
+The default registry is:
 
 ```text
 http://host.tailnet.example:3000/api/packages/jeremiealcaraz/npm/
@@ -27,10 +34,27 @@ pnpm add @jeremie/chat-client          # framework-neutral browser client
 
 1. Add a changeset for package behavior changes with `pnpm changeset`.
 2. Run `pnpm release:version`, review the fixed-version package updates, and commit them.
-3. Run the full validation suite.
-4. Tag the exact shared package version, for example `v0.1.0`.
+3. Run the full validation suite and `pnpm release:dry-run`.
+4. Tag the exact shared package version, for example `v0.2.0`.
 5. Push the commit and tag. `.gitea/workflows/release.yml` validates the tag, consumed changesets, package contents, public API reports, and external consumer before publishing.
 
-The repository Actions secret `PACKAGE_TOKEN` must contain a Gitea personal access token with package write permission. The workflow exposes it only as `NODE_AUTH_TOKEN`.
+The repository Actions secret `PACKAGE_TOKEN` must contain a least-privilege Gitea personal access token with package read/write permission. The workflow exposes it only to the final read/auth preflight, publish, and verification step, writes npm credentials to a mode-600 file under `RUNNER_TEMP`, removes it on exit, and never prints the token. The preflight proves connectivity and read authentication; the actual publish is the definitive write-permission check. Rotate the secret immediately after suspected disclosure and before deleting any compromised credential.
 
-Gitea does not allow replacing an existing package name/version. The publisher is resumable: it skips versions whose registry integrity matches the generated tarball, rejects mismatches, uploads missing packages under a version-specific staging tag, and moves `latest` only after all five versions exist. Never delete and republish a released version; create a new changeset and version instead.
+Gitea does not allow replacing an existing package name/version. The publisher is resumable: it distinguishes a real 404 from registry/auth/network failures, skips versions whose registry integrity matches the generated tarball, rejects mismatches, uploads missing packages under a version-specific staging tag, and moves `latest` only after all five versions exist. Version-specific staging tags are retained as an audit trail. Never delete and republish a released version; create a new changeset and version instead.
+
+## Transport security and migration
+
+The default deployment uses plain HTTP inside a private Tailscale network. The security boundary therefore depends on authenticated Tailscale membership, ACLs, and a non-public Gitea listener. Do not expose this registry URL directly to an untrusted network.
+
+For a hostname or HTTPS migration, set the environment overrides above for a dry run first:
+
+```bash
+GITEA_BASE_URL=https://code.example.com \
+GITEA_PACKAGE_OWNER=platform \
+GITEA_REGISTRY_URL=https://code.example.com/api/packages/platform/npm/ \
+pnpm release:dry-run
+```
+
+After the canonical host changes, update `config/release.json` and package repository metadata in one reviewed release. The release workflow derives npm authentication coordinates from the effective registry URL rather than embedding a hostname.
+
+The npm scope is intentionally not an environment override: changing `@jeremie` changes package identity and requires an explicit manifest rename, compatibility plan, and new package publication.

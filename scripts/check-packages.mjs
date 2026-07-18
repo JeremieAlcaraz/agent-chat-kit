@@ -12,8 +12,14 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  AI_SDK_LATEST_TESTED_VERSION,
+  AI_SDK_MIN_VERSION,
+  AI_SDK_PEER_RANGE,
+} from "./compatibility-policy.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const aiSdkLatestMatrixVersion = process.env.AI_SDK_MATRIX_LATEST ?? AI_SDK_LATEST_TESTED_VERSION;
 const fixture = join(root, "test", "fixtures", "consumer");
 const keep = process.argv.includes("--keep");
 const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
@@ -173,7 +179,7 @@ try {
   if (aiSdkManifest.dependencies?.["@jeremie/chat-core"] !== coreManifest.version) {
     throw new Error("chat-ai-sdk does not depend on the packed chat-core version");
   }
-  if (aiSdkManifest.peerDependencies?.ai !== ">=7.0.26 <8") {
+  if (aiSdkManifest.peerDependencies?.ai !== AI_SDK_PEER_RANGE) {
     throw new Error("chat-ai-sdk has an unexpected AI SDK peer range");
   }
   if (httpManifest.dependencies?.["@jeremie/chat-core"] !== coreManifest.version) {
@@ -182,7 +188,7 @@ try {
   if (honoManifest.dependencies?.["@jeremie/chat-http"] !== httpManifest.version) {
     throw new Error("chat-hono does not depend on the packed chat-http version");
   }
-  if (clientManifest.peerDependencies?.ai !== ">=7.0.26 <8") {
+  if (clientManifest.peerDependencies?.ai !== AI_SDK_PEER_RANGE) {
     throw new Error("chat-client has an unexpected AI SDK peer range");
   }
 
@@ -214,8 +220,8 @@ try {
     if (executeFixture) run(pnpm, ["run", "start"], directory);
   }
 
-  await validateConsumer(consumer, "7.0.26", true);
-  await validateConsumer(join(workspace, "consumer-ai-latest"), "7.0.31", false);
+  await validateConsumer(consumer, AI_SDK_MIN_VERSION, true);
+  await validateConsumer(join(workspace, "consumer-ai-latest"), aiSdkLatestMatrixVersion, true);
 
   console.log("\n✓ Packaged external consumer validation passed for minimum and latest AI SDK 7");
   if (keep) console.log(`Kept temporary consumer at ${consumer}`);

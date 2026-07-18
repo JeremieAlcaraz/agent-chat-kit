@@ -9,6 +9,7 @@ import { ChatInit } from 'ai';
 import { ChatStatus } from 'ai';
 import { DefaultChatTransport } from 'ai';
 import { HttpChatTransportInitOptions } from 'ai';
+import { PrepareSendMessagesRequest } from 'ai';
 import { UIMessage } from 'ai';
 
 // @public
@@ -23,6 +24,7 @@ export class ObservableChat<Message extends UIMessage = UIMessage> extends Abstr
 export type ObservableChatOptions<Message extends UIMessage> = Omit<ChatInit<Message>, "messages"> & {
     messages?: Message[];
     onChange: (snapshot: ObservableChatSnapshot<Message>) => void;
+    onObserverError?: (error: unknown) => void;
 };
 
 // @public (undocumented)
@@ -33,8 +35,9 @@ export type ObservableChatSnapshot<Message extends UIMessage> = {
 };
 
 // @public (undocumented)
-export type PortableChatTransportOptions<Resource, Message extends UIMessage> = Pick<HttpChatTransportInitOptions<Message>, "api" | "credentials" | "headers" | "fetch"> & {
+export type PortableChatTransportOptions<Resource, Message extends UIMessage> = Pick<HttpChatTransportInitOptions<Message>, "api" | "body" | "credentials" | "headers" | "fetch" | "prepareReconnectToStreamRequest"> & {
     resource: Resource | (() => Resource | Promise<Resource>);
+    prepareRequest?: PrepareSendMessagesRequest<Message>;
 };
 
 // (No @packageDocumentation comment for this package)

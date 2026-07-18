@@ -13,8 +13,6 @@ jobs:
   publish:
     runs-on: large-runner
     timeout-minutes: 30
-    env:
-      REGISTRY_URL: http://host.tailnet.example:3000/api/packages/jeremiealcaraz/npm/
 
     steps:
       - name: Checkout the tagged commit
@@ -23,7 +21,8 @@ jobs:
           set -euo pipefail
           repo_full="${GITHUB_REPOSITORY:-${GITEA_REPOSITORY:-jeremiealcaraz/ai-chat-sdk}}"
           ref="${GITHUB_REF:-${GITEA_REF}}"
-          repo_url="http://host.tailnet.example:3000/${repo_full}.git"
+          server_url="${GITHUB_SERVER_URL:-${GITEA_SERVER_URL:-http://host.tailnet.example:3000}}"
+          repo_url="${server_url}/${repo_full}.git"
 
           find . -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
           git init .
@@ -72,17 +71,22 @@ jobs:
         run: |
           set -euo pipefail
           test -n "${NODE_AUTH_TOKEN}"
-          trap 'rm -f .npmrc' EXIT
-          cat > .npmrc <<EOF
-          @jeremie:registry=${REGISTRY_URL}
-          //host.tailnet.example:3000/api/packages/jeremiealcaraz/npm/:_authToken=${NODE_AUTH_TOKEN}
-          EOF
+          npmrc="$(mktemp "${RUNNER_TEMP}/ai-chat-sdk-npmrc.XXXXXX")"
+          chmod 600 "${npmrc}"
+          trap 'rm -f "${npmrc}"' EXIT
+          export NPM_CONFIG_USERCONFIG="${npmrc}"
+          registry="$(node scripts/release-config.mjs registry)"
+          auth_key="$(node scripts/release-config.mjs npmAuthKey)"
+          package_scope="$(node scripts/release-config.mjs packageScope)"
+          printf '%s:registry=%s\n%s=%s\n' \
+            "${package_scope}" "${registry}" "${auth_key}" "${NODE_AUTH_TOKEN}" > "${npmrc}"
 
+          node scripts/check-registry-read-access.mjs
           pnpm release:publish
 
           version="${GITHUB_REF_NAME:-${GITEA_REF_NAME}}"
           version="${version#v}"
           for package in chat-core chat-ai-sdk chat-http chat-hono chat-client; do
-            published="$(pnpm view "@jeremie/${package}" version --registry "${REGISTRY_URL}")"
+            published="$(pnpm view "${package_scope}/${package}" version --registry "${registry}")"
             test "${published}" = "${version}"
           done
