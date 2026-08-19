@@ -20,11 +20,12 @@ A breaking change includes:
 | --- | --- |
 | Node.js | `>=22.23.1` (CI: active LTS majors 22 and 24) |
 | AI SDK peer | `>=7.0.26 <8` |
+| Pi SDK peer | `>=0.84.1 <0.85.0` |
 | Hono peer | `^4.12.0` |
 | Astro reference | Astro 7 with `@astrojs/node` 11 |
 | Module format | ESM with TypeScript declarations |
 
-`@jeremie/chat-ai-sdk` and `@jeremie/chat-client` declare AI SDK as a peer dependency so a consumer owns one runtime version. Provider packages remain application dependencies.
+`@jeremie/chat-ai-sdk` and `@jeremie/chat-client` declare AI SDK as a peer dependency so a consumer owns one runtime version. `@jeremie/chat-pi` follows the same rule for Pi SDK. Provider packages and credentials remain application dependencies.
 
 `@jeremie/chat-core` owns only the minimal channel-neutral execution projection. Runtime-native events and diagnostics remain outside that client-facing contract; adapters may expose reviewed, namespaced, JSON-safe extension events without coupling the core to a provider or agent SDK.
 

@@ -4,6 +4,7 @@
   "commit": false,
   "fixed": [[
     "@jeremie/chat-core",
+    "@jeremie/chat-pi",
     "@jeremie/chat-ai-sdk",
     "@jeremie/chat-http",
     "@jeremie/chat-hono",

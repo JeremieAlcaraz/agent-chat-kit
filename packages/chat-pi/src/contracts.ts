@@ -1,0 +1,82 @@
+import type {
+  ChatErrorEvent,
+  ChatExecutionRequest,
+  ChatJsonValue,
+  MaybePromise,
+} from "@jeremie/chat-core";
+
+/** Opaque native Pi event for operator observation and reviewed portable projection. */
+export type PiRuntimeEvent = {
+  readonly type: string;
+  readonly [key: string]: unknown;
+};
+
+export type PiChatSession = {
+  readonly activeTools?: readonly string[];
+  subscribe(listener: (event: PiRuntimeEvent) => void): () => void;
+  prompt(text: string): Promise<void>;
+  abort(): Promise<void>;
+  dispose(): void;
+};
+
+export type PiChatSessionFactory<Request> = (
+  request: Request,
+) => MaybePromise<PiChatSession>;
+
+export type PiRuntimeEventContext<Request> = {
+  request: Request;
+};
+
+export type PiToolEventContext<Request> = PiRuntimeEventContext<Request> & {
+  toolCallId: string;
+  toolName: string;
+};
+
+export type PiChatExecutorOptions<Request> = {
+  createSession: PiChatSessionFactory<Request>;
+  buildPrompt: (request: Request) => MaybePromise<string>;
+  /** Operator-only observation. Native events are never forwarded to clients automatically. */
+  onRuntimeEvent?: (
+    event: PiRuntimeEvent,
+    context: PiRuntimeEventContext<Request>,
+  ) => void;
+  onObserverError?: (error: unknown) => void;
+  /** Select explicitly reviewed, user-visible tool input. Omit to expose no input. */
+  selectToolInput?: (
+    input: unknown,
+    context: PiToolEventContext<Request>,
+  ) => ChatJsonValue | undefined;
+  /** Select explicitly reviewed, user-visible partial tool output. */
+  selectToolUpdate?: (
+    update: unknown,
+    context: PiToolEventContext<Request>,
+  ) => ChatJsonValue | undefined;
+  /** Select explicitly reviewed, user-visible final tool output. */
+  selectToolOutput?: (
+    output: unknown,
+    context: PiToolEventContext<Request>,
+  ) => ChatJsonValue | undefined;
+  /** Convert internal failures to a sanitized terminal client event. */
+  mapError?: (error: unknown, request: Request) => ChatErrorEvent;
+};
+
+export type PiSdkChatRequest<Actor, Resource, Message> = ChatExecutionRequest<
+  Actor,
+  Resource,
+  Message
+>;
+
+export type PiSdkSessionOptions = {
+  cwd: string;
+  agentDir: string;
+  /** Exact active tool allowlist. An empty list produces a model-only session. */
+  allowedTools: readonly string[];
+  additionalExtensionPaths?: readonly string[];
+  additionalSkillPaths?: readonly string[];
+  additionalPromptTemplatePaths?: readonly string[];
+};
+
+export type PiSdkChatExecutorOptions<Request> = Omit<
+  PiChatExecutorOptions<Request>,
+  "createSession"
+> & PiSdkSessionOptions;

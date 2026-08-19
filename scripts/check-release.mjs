@@ -10,7 +10,7 @@ import {
 } from "./compatibility-policy.mjs";
 import { loadReleaseConfig } from "./release-config.mjs";
 
-const packageDirectories = ["chat-core", "chat-ai-sdk", "chat-http", "chat-hono", "chat-client"];
+const packageDirectories = ["chat-core", "chat-pi", "chat-ai-sdk", "chat-http", "chat-hono", "chat-client"];
 const releaseConfig = loadReleaseConfig({});
 const expectedRegistry = releaseConfig.registry;
 const manifests = [];
@@ -63,6 +63,14 @@ const versions = new Set(manifests.map((manifest) => manifest.version));
 if (versions.size !== 1) throw new Error("Published packages must share one fixed version");
 const [version] = versions;
 if (!valid(version)) throw new Error(`Invalid package version: ${version}`);
+
+const piManifest = manifests.find((candidate) => candidate.name === "@jeremie/chat-pi");
+if (piManifest?.peerDependencies?.["@earendil-works/pi-coding-agent"] !== ">=0.84.1 <0.85.0") {
+  throw new Error("@jeremie/chat-pi must declare the reviewed Pi SDK compatibility range");
+}
+if (piManifest?.dependencies?.["@earendil-works/pi-coding-agent"]) {
+  throw new Error("@jeremie/chat-pi must not install a second Pi SDK runtime");
+}
 
 for (const packageName of ["@jeremie/chat-ai-sdk", "@jeremie/chat-client"]) {
   const manifest = manifests.find((candidate) => candidate.name === packageName);

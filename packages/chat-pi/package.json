@@ -1,0 +1,51 @@
+{
+  "name": "@jeremie/chat-pi",
+  "version": "0.2.0",
+  "description": "Server-only Pi SDK runtime adapter for channel-neutral chat execution.",
+  "license": "MIT",
+  "author": "Jérémie Alcaraz",
+  "repository": {
+    "type": "git",
+    "url": "http://host.tailnet.example:3000/jeremiealcaraz/ai-chat-sdk.git",
+    "directory": "packages/chat-pi"
+  },
+  "homepage": "http://host.tailnet.example:3000/jeremiealcaraz/ai-chat-sdk",
+  "bugs": "http://host.tailnet.example:3000/jeremiealcaraz/ai-chat-sdk/issues",
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.23.1"
+  },
+  "publishConfig": {
+    "registry": "http://host.tailnet.example:3000/api/packages/jeremiealcaraz/npm/"
+  },
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json --watch --preserveWatchOutput",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test test/*.test.ts",
+    "prepack": "pnpm build"
+  },
+  "dependencies": {
+    "@jeremie/chat-core": "workspace:*"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": ">=0.84.1 <0.85.0"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "0.84.1",
+    "@types/node": "26.1.1",
+    "typescript": "5.9.3"
+  }
+}

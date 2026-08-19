@@ -79,6 +79,26 @@ const expectedEntries = {
     "package/dist/stream.js.map",
     "package/package.json",
   ],
+  "@jeremie/chat-pi": [
+    "package/LICENSE",
+    "package/README.md",
+    "package/dist/contracts.d.ts",
+    "package/dist/contracts.js",
+    "package/dist/contracts.js.map",
+    "package/dist/event-mapper.d.ts",
+    "package/dist/event-mapper.js",
+    "package/dist/event-mapper.js.map",
+    "package/dist/index.d.ts",
+    "package/dist/index.js",
+    "package/dist/index.js.map",
+    "package/dist/runtime.d.ts",
+    "package/dist/runtime.js",
+    "package/dist/runtime.js.map",
+    "package/dist/sdk-session.d.ts",
+    "package/dist/sdk-session.js",
+    "package/dist/sdk-session.js.map",
+    "package/package.json",
+  ],
   "@jeremie/chat-ai-sdk": [
     "package/LICENSE",
     "package/README.md",
@@ -156,29 +176,41 @@ try {
   await mkdir(artifacts, { recursive: true });
 
   // Prove that package builds remove obsolete output before packing.
-  for (const packageDirectory of ["chat-core", "chat-ai-sdk", "chat-http", "chat-hono", "chat-client"]) {
+  for (const packageDirectory of ["chat-core", "chat-pi", "chat-ai-sdk", "chat-http", "chat-hono", "chat-client"]) {
     const dist = join(root, "packages", packageDirectory, "dist");
     await mkdir(dist, { recursive: true });
     await writeFile(join(dist, "stale-file-that-must-not-ship.js"), "throw new Error('stale');\n");
   }
 
   run(pnpm, ["--filter", "@jeremie/chat-core", "pack", "--pack-destination", artifacts]);
+  run(pnpm, ["--filter", "@jeremie/chat-pi", "pack", "--pack-destination", artifacts]);
   run(pnpm, ["--filter", "@jeremie/chat-ai-sdk", "pack", "--pack-destination", artifacts]);
   run(pnpm, ["--filter", "@jeremie/chat-http", "pack", "--pack-destination", artifacts]);
   run(pnpm, ["--filter", "@jeremie/chat-hono", "pack", "--pack-destination", artifacts]);
   run(pnpm, ["--filter", "@jeremie/chat-client", "pack", "--pack-destination", artifacts]);
 
   const coreTarball = await findTarball("chat-core");
+  const piTarball = await findTarball("chat-pi");
   const aiSdkTarball = await findTarball("chat-ai-sdk");
   const httpTarball = await findTarball("chat-http");
   const honoTarball = await findTarball("chat-hono");
   const clientTarball = await findTarball("chat-client");
   const coreManifest = await inspectTarball(coreTarball, "@jeremie/chat-core");
+  const piManifest = await inspectTarball(piTarball, "@jeremie/chat-pi");
   const aiSdkManifest = await inspectTarball(aiSdkTarball, "@jeremie/chat-ai-sdk");
   const httpManifest = await inspectTarball(httpTarball, "@jeremie/chat-http");
   const honoManifest = await inspectTarball(honoTarball, "@jeremie/chat-hono");
   const clientManifest = await inspectTarball(clientTarball, "@jeremie/chat-client");
 
+  if (piManifest.dependencies?.["@jeremie/chat-core"] !== coreManifest.version) {
+    throw new Error("chat-pi does not depend on the packed chat-core version");
+  }
+  if (piManifest.peerDependencies?.["@earendil-works/pi-coding-agent"] !== ">=0.84.1 <0.85.0") {
+    throw new Error("chat-pi has an unexpected Pi SDK peer range");
+  }
+  if (piManifest.dependencies?.["@earendil-works/pi-coding-agent"]) {
+    throw new Error("chat-pi installs a duplicate Pi SDK runtime");
+  }
   if (aiSdkManifest.dependencies?.["@jeremie/chat-core"] !== coreManifest.version) {
     throw new Error("chat-ai-sdk does not depend on the packed chat-core version");
   }
