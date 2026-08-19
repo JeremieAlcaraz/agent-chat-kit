@@ -23,6 +23,20 @@ export type PiChatSessionFactory<Request> = (
   request: Request,
 ) => MaybePromise<PiChatSession>;
 
+/** Result used by lifecycle owners to retain healthy sessions and invalidate uncertain ones. */
+export type PiChatSessionOutcome = "completed" | "cancelled" | "failed";
+
+/** A session plus the lifecycle callback that must be invoked exactly once after a run. */
+export type PiChatSessionLease = {
+  readonly session: PiChatSession;
+  release(outcome: PiChatSessionOutcome): MaybePromise<void>;
+};
+
+/** Acquire a lifecycle-owned session lease for one request. */
+export type PiChatSessionProvider<Request> = (
+  request: Request,
+) => MaybePromise<PiChatSessionLease>;
+
 export type PiRuntimeEventContext<Request> = {
   request: Request;
 };
@@ -58,6 +72,14 @@ export type PiChatExecutorOptions<Request> = {
   ) => ChatJsonValue | undefined;
   /** Convert internal failures to a sanitized terminal client event. */
   mapError?: (error: unknown, request: Request) => ChatErrorEvent;
+};
+
+/** Lower-level executor options for consumers that own session acquisition and release. */
+export type PiLeasedChatExecutorOptions<Request> = Omit<
+  PiChatExecutorOptions<Request>,
+  "createSession"
+> & {
+  acquireSession: PiChatSessionProvider<Request>;
 };
 
 export type PiSdkChatRequest<Actor, Resource, Message> = ChatExecutionRequest<

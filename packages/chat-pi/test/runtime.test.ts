@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   createPiChatExecutor,
+  createPiChatExecutorWithSessionProvider,
   type PiChatSession,
   type PiRuntimeEvent,
 } from "../dist/index.js";
@@ -215,6 +216,33 @@ test("fails closed with sanitized errors and disposes sessions", async () => {
   }]);
   assert.equal(JSON.stringify(events).includes("provider secret"), false);
   assert.equal(session.disposeCalls, 1);
+});
+
+test("does not start a prompt when cancellation races with subscription", async () => {
+  const controller = new AbortController();
+  const session = new FakeSession();
+  let promptCalls = 0;
+  let releasedOutcome: string | undefined;
+  session.subscribe = () => {
+    controller.abort();
+    return () => { session.unsubscribeCalls += 1; };
+  };
+  session.promptImplementation = async () => { promptCalls += 1; };
+  const executor = createPiChatExecutorWithSessionProvider({
+    acquireSession: () => ({
+      session,
+      release(outcome) { releasedOutcome = outcome; },
+    }),
+    buildPrompt: () => "Run",
+  });
+
+  const events = [];
+  for await (const event of executor.execute({ abortSignal: controller.signal })) events.push(event);
+
+  assert.deepEqual(events, [{ type: "finish", cancelled: true, reason: "client-abort" }]);
+  assert.equal(promptCalls, 0);
+  assert.equal(session.abortCalls, 1);
+  assert.equal(releasedOutcome, "cancelled");
 });
 
 test("does not create a session for an already aborted request", async () => {

@@ -7,6 +7,9 @@ import type {
 import type {
   PiChatExecutorOptions,
   PiChatSession,
+  PiChatSessionLease,
+  PiChatSessionOutcome,
+  PiLeasedChatExecutorOptions,
 } from "./contracts.js";
 import { mapPiSessionEvent } from "./event-mapper.js";
 
@@ -50,10 +53,21 @@ function defaultError(): ChatErrorEvent {
   };
 }
 
+function reportObserverError(
+  callback: ((error: unknown) => void) | undefined,
+  error: unknown,
+): void {
+  try {
+    callback?.(error);
+  } catch {
+    // Operator-only diagnostics cannot change execution behavior.
+  }
+}
+
 function safeError<Request>(
   error: unknown,
   request: Request,
-  options: PiChatExecutorOptions<Request>,
+  options: Omit<PiChatExecutorOptions<Request>, "createSession">,
 ): ChatErrorEvent {
   if (!options.mapError) return defaultError();
   try {
@@ -68,11 +82,7 @@ function safeError<Request>(
     }
     return mapped;
   } catch (mappingError) {
-    try {
-      options.onObserverError?.(mappingError);
-    } catch {
-      // Error reporting must not replace the safe terminal fallback.
-    }
+    reportObserverError(options.onObserverError, mappingError);
     return defaultError();
   }
 }
@@ -82,23 +92,43 @@ function observeRuntimeEvent<Request>(
     ? Event
     : never,
   request: Request,
-  options: PiChatExecutorOptions<Request>,
+  options: Omit<PiChatExecutorOptions<Request>, "createSession">,
 ): void {
   if (!options.onRuntimeEvent) return;
   try {
     options.onRuntimeEvent(event, { request });
   } catch (error) {
-    try {
-      options.onObserverError?.(error);
-    } catch {
-      // Operator-only observation cannot interrupt execution.
-    }
+    reportObserverError(options.onObserverError, error);
   }
 }
 
-/** Create a runtime-neutral executor around an injectable Pi session factory. */
-export function createPiChatExecutor<Request>(
-  options: PiChatExecutorOptions<Request>,
+function assertLease(value: PiChatSessionLease): PiChatSessionLease {
+  if (
+    !value
+    || typeof value !== "object"
+    || !value.session
+    || typeof value.release !== "function"
+  ) {
+    throw new TypeError("Pi session provider returned an invalid lease.");
+  }
+  return value;
+}
+
+async function releaseLease<Request>(
+  lease: PiChatSessionLease,
+  outcome: PiChatSessionOutcome,
+  options: Omit<PiChatExecutorOptions<Request>, "createSession">,
+): Promise<void> {
+  try {
+    await lease.release(outcome);
+  } catch (error) {
+    reportObserverError(options.onObserverError, error);
+  }
+}
+
+/** Create an executor around a lifecycle-owned session provider. */
+export function createPiChatExecutorWithSessionProvider<Request>(
+  options: PiLeasedChatExecutorOptions<Request>,
 ): ChatExecutor<Request> {
   return {
     async *execute(request): AsyncIterable<ChatStreamEvent> {
@@ -109,17 +139,17 @@ export function createPiChatExecutor<Request>(
       }
 
       let prompt: string;
-      let session: PiChatSession | undefined;
+      let lease: PiChatSessionLease | undefined;
       try {
         prompt = await options.buildPrompt(request);
         if (typeof prompt !== "string" || !prompt.trim()) {
           throw new TypeError("Pi chat prompts must be non-empty strings.");
         }
         signal?.throwIfAborted();
-        session = await options.createSession(request);
+        lease = assertLease(await options.acquireSession(request));
         signal?.throwIfAborted();
       } catch (error) {
-        session?.dispose();
+        if (lease) await releaseLease(lease, signal?.aborted ? "cancelled" : "failed", options);
         if (signal?.aborted) {
           yield { type: "finish", cancelled: true, reason: "client-abort" };
         } else {
@@ -128,8 +158,10 @@ export function createPiChatExecutor<Request>(
         return;
       }
 
-      const activeSession = session;
+      const activeLease = lease;
+      const activeSession = activeLease.session;
       const queue = new PortableEventQueue();
+      let outcome: PiChatSessionOutcome = "failed";
       let promptSettled = false;
       let abortRequested = false;
       let abortTask: Promise<void> | undefined;
@@ -137,13 +169,9 @@ export function createPiChatExecutor<Request>(
         if (abortRequested) return;
         abortRequested = true;
         queue.push({ type: "finish", cancelled: true, reason: "client-abort" });
-        abortTask = activeSession.abort().catch((error) => {
-          try {
-            options.onObserverError?.(error);
-          } catch {
-            // Abort diagnostics remain operator-only.
-          }
-        });
+        abortTask = Promise.resolve()
+          .then(() => activeSession.abort())
+          .catch((error) => reportObserverError(options.onObserverError, error));
       };
       let unsubscribe = () => {};
       try {
@@ -153,36 +181,46 @@ export function createPiChatExecutor<Request>(
           if (mapped) queue.push(mapped);
         });
       } catch (error) {
-        activeSession.dispose();
+        await releaseLease(activeLease, "failed", options);
         yield safeError(error, request, options);
         return;
       }
       signal?.addEventListener("abort", requestAbort, { once: true });
+      if (signal?.aborted) requestAbort();
 
       let promptTask: Promise<void>;
-      try {
-        promptTask = activeSession.prompt(prompt).then(
-          () => {
-            promptSettled = true;
-            queue.push({
-              type: "finish",
-              cancelled: abortRequested || Boolean(signal?.aborted),
-              ...(abortRequested || signal?.aborted ? { reason: "client-abort" } : {}),
-            });
-          },
-          (error) => {
-            promptSettled = true;
-            if (abortRequested || signal?.aborted) {
-              queue.push({ type: "finish", cancelled: true, reason: "client-abort" });
-            } else {
-              queue.push(safeError(error, request, options));
-            }
-          },
-        );
-      } catch (error) {
+      if (abortRequested) {
         promptSettled = true;
-        queue.push(safeError(error, request, options));
+        outcome = "cancelled";
         promptTask = Promise.resolve();
+      } else {
+        try {
+          promptTask = activeSession.prompt(prompt).then(
+            () => {
+              promptSettled = true;
+              outcome = abortRequested || signal?.aborted ? "cancelled" : "completed";
+              queue.push({
+                type: "finish",
+                cancelled: outcome === "cancelled",
+                ...(outcome === "cancelled" ? { reason: "client-abort" } : {}),
+              });
+            },
+            (error) => {
+              promptSettled = true;
+              outcome = abortRequested || signal?.aborted ? "cancelled" : "failed";
+              if (outcome === "cancelled") {
+                queue.push({ type: "finish", cancelled: true, reason: "client-abort" });
+              } else {
+                queue.push(safeError(error, request, options));
+              }
+            },
+          );
+        } catch (error) {
+          promptSettled = true;
+          outcome = "failed";
+          queue.push(safeError(error, request, options));
+          promptTask = Promise.resolve();
+        }
       }
 
       try {
@@ -192,17 +230,40 @@ export function createPiChatExecutor<Request>(
         try {
           unsubscribe();
         } catch (error) {
-          try {
-            options.onObserverError?.(error);
-          } catch {
-            // Cleanup observation cannot replace the run result.
-          }
+          reportObserverError(options.onObserverError, error);
         }
         if (!promptSettled) requestAbort();
         await abortTask;
         await promptTask;
-        activeSession.dispose();
+        await releaseLease(activeLease, outcome, options);
       }
     },
   };
+}
+
+/** Create an ephemeral executor that disposes every session after its run. */
+export function createPiChatExecutor<Request>(
+  options: PiChatExecutorOptions<Request>,
+): ChatExecutor<Request> {
+  return createPiChatExecutorWithSessionProvider({
+    acquireSession: async (request) => {
+      const session = await options.createSession(request);
+      let released = false;
+      return {
+        session,
+        release() {
+          if (released) return;
+          released = true;
+          session.dispose();
+        },
+      };
+    },
+    buildPrompt: options.buildPrompt,
+    onRuntimeEvent: options.onRuntimeEvent,
+    onObserverError: options.onObserverError,
+    selectToolInput: options.selectToolInput,
+    selectToolUpdate: options.selectToolUpdate,
+    selectToolOutput: options.selectToolOutput,
+    mapError: options.mapError,
+  });
 }

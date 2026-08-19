@@ -97,6 +97,12 @@ const expectedEntries = {
     "package/dist/sdk-session.d.ts",
     "package/dist/sdk-session.js",
     "package/dist/sdk-session.js.map",
+    "package/dist/session-lifecycle.d.ts",
+    "package/dist/session-lifecycle.js",
+    "package/dist/session-lifecycle.js.map",
+    "package/dist/session-store.d.ts",
+    "package/dist/session-store.js",
+    "package/dist/session-store.js.map",
     "package/package.json",
   ],
   "@jeremie/chat-ai-sdk": [

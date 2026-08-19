@@ -12,13 +12,35 @@ import type { MaybePromise } from '@jeremie/chat-core';
 import type { PortableChatStreamEvent } from '@jeremie/chat-core';
 
 // @public
+export function createInMemoryPiSessionStore(options: InMemoryPiSessionStoreOptions): PiSessionStore;
+
+// @public
 export function createPiChatExecutor<Request>(options: PiChatExecutorOptions<Request>): ChatExecutor<Request>;
+
+// @public
+export function createPiChatExecutorWithSessionProvider<Request>(options: PiLeasedChatExecutorOptions<Request>): ChatExecutor<Request>;
 
 // @public
 export function createPiSdkChatExecutor<Request>(options: PiSdkChatExecutorOptions<Request>): ChatExecutor<Request>;
 
 // @public
+export function createPiSdkSessionChatExecutor<Request>(options: PiSdkSessionChatExecutorOptions<Request>): ChatExecutor<Request>;
+
+// @public
 export function createPiSdkSessionFactory<Request>(options: PiSdkSessionOptions): PiChatSessionFactory<Request>;
+
+// @public
+export function createPiSessionChatExecutor<Request>(options: PiSessionChatExecutorOptions<Request>): ChatExecutor<Request>;
+
+// @public
+export function definePiSessionIdentity(identity: PiSessionIdentity): PiSessionIdentity;
+
+// @public
+export type InMemoryPiSessionStoreOptions = {
+    ttlMs: number;
+    now?: () => number;
+    onError?: (error: unknown) => void;
+};
 
 // @public
 export function isChatJsonValue(value: unknown): value is ChatJsonValue;
@@ -50,8 +72,25 @@ export type PiChatSession = {
 // @public (undocumented)
 export type PiChatSessionFactory<Request> = (request: Request) => MaybePromise<PiChatSession>;
 
+// @public
+export type PiChatSessionLease = {
+    readonly session: PiChatSession;
+    release(outcome: PiChatSessionOutcome): MaybePromise<void>;
+};
+
+// @public
+export type PiChatSessionOutcome = "completed" | "cancelled" | "failed";
+
+// @public
+export type PiChatSessionProvider<Request> = (request: Request) => MaybePromise<PiChatSessionLease>;
+
 // @public (undocumented)
 export type PiEventMappingOptions<Request> = Pick<PiChatExecutorOptions<Request>, "selectToolInput" | "selectToolUpdate" | "selectToolOutput" | "onObserverError">;
+
+// @public
+export type PiLeasedChatExecutorOptions<Request> = Omit<PiChatExecutorOptions<Request>, "createSession"> & {
+    acquireSession: PiChatSessionProvider<Request>;
+};
 
 // @public
 export type PiRuntimeEvent = {
@@ -70,6 +109,9 @@ export type PiSdkChatExecutorOptions<Request> = Omit<PiChatExecutorOptions<Reque
 // @public (undocumented)
 export type PiSdkChatRequest<Actor, Resource, Message> = ChatExecutionRequest<Actor, Resource, Message>;
 
+// @public
+export type PiSdkSessionChatExecutorOptions<Request> = Omit<PiSessionChatExecutorOptions<Request>, "createSession"> & PiSdkSessionOptions;
+
 // @public (undocumented)
 export type PiSdkSessionOptions = {
     cwd: string;
@@ -79,6 +121,57 @@ export type PiSdkSessionOptions = {
     additionalSkillPaths?: readonly string[];
     additionalPromptTemplatePaths?: readonly string[];
 };
+
+// @public
+export class PiSessionBusyError extends Error {
+    constructor();
+    // (undocumented)
+    readonly name = "PiSessionBusyError";
+}
+
+// @public
+export type PiSessionChatExecutorOptions<Request> = PiChatExecutorOptions<Request> & {
+    sessionStore: PiSessionStore;
+    resolveSessionIdentity: PiSessionIdentityResolver<Request>;
+};
+
+// @public
+export type PiSessionIdentity = {
+    readonly actorKey: string;
+    readonly channelKey: string;
+    readonly conversationKey: string;
+};
+
+// @public
+export type PiSessionIdentityResolver<Request> = (request: Request) => MaybePromise<PiSessionIdentity>;
+
+// @public
+export type PiSessionStore = {
+    acquire(options: PiSessionStoreAcquireOptions): MaybePromise<PiChatSessionLease>;
+    delete(identity: PiSessionIdentity): MaybePromise<boolean>;
+    sweepExpired(): MaybePromise<number>;
+    dispose(): MaybePromise<void>;
+};
+
+// @public
+export type PiSessionStoreAcquireOptions = {
+    identity: PiSessionIdentity;
+    createSession: () => MaybePromise<PiChatSession>;
+};
+
+// @public
+export class PiSessionStoreDisposedError extends Error {
+    constructor();
+    // (undocumented)
+    readonly name = "PiSessionStoreDisposedError";
+}
+
+// @public
+export class PiSessionUnavailableError extends Error {
+    constructor();
+    // (undocumented)
+    readonly name = "PiSessionUnavailableError";
+}
 
 // @public (undocumented)
 export type PiToolEventContext<Request> = PiRuntimeEventContext<Request> & {

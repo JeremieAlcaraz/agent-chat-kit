@@ -2,6 +2,8 @@ export * from "./contracts.js";
 export * from "./event-mapper.js";
 export * from "./runtime.js";
 export * from "./sdk-session.js";
+export * from "./session-lifecycle.js";
+export * from "./session-store.js";
 
 import type { ChatExecutor } from "@jeremie/chat-core";
 import type { PiSdkChatExecutorOptions } from "./contracts.js";
