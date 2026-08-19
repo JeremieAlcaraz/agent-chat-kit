@@ -74,6 +74,9 @@ const expectedEntries = {
     "package/dist/runtime.d.ts",
     "package/dist/runtime.js",
     "package/dist/runtime.js.map",
+    "package/dist/stream.d.ts",
+    "package/dist/stream.js",
+    "package/dist/stream.js.map",
     "package/package.json",
   ],
   "@jeremie/chat-ai-sdk": [

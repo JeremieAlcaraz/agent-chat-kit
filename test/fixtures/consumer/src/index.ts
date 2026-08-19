@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import {
   defineChatAdapter,
   defineChatRuntime,
+  isTerminalChatStreamEvent,
+  type ChatExecutionRequest,
+  type ChatExecutor,
 } from "@jeremie/chat-core";
 import {
   createAiSdkUIMessageResponse,
@@ -24,6 +27,23 @@ import { z } from "zod";
 type Actor = { id: string };
 type Resource = { projectId: string };
 type Context = { projectName: string };
+
+const portableExecutor: ChatExecutor<
+  ChatExecutionRequest<Actor, Resource, { readonly text: string }>
+> = {
+  async *execute(request) {
+    yield { type: "text-delta", delta: request.messages[0]?.text ?? "" };
+    yield { type: "finish", cancelled: request.abortSignal?.aborted ?? false };
+  },
+};
+const portableEvents = [];
+for await (const event of portableExecutor.execute({
+  actor: { id: "consumer-user" },
+  resource: { projectId: "apollo" },
+  messages: [{ text: "portable-event-contract" }],
+})) portableEvents.push(event);
+assert.equal(portableEvents[0]?.type, "text-delta");
+assert.equal(isTerminalChatStreamEvent(portableEvents.at(-1)!), true);
 
 const serverExecutions: string[] = [];
 const tools = {

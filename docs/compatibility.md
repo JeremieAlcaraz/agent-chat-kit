@@ -9,6 +9,7 @@ Before `1.0.0`, minor releases may contain breaking public-contract changes and 
 A breaking change includes:
 
 - removing or narrowing an exported TypeScript contract;
+- removing or incompatibly changing a portable execution event, its terminal semantics, or extension rules;
 - changing the portable HTTP request/error envelope, default safety limits, or stream semantics;
 - changing plugin, bridge, cancellation, or tool execution behavior incompatibly;
 - dropping a supported Node, AI SDK, Hono, or Astro major.
@@ -24,6 +25,8 @@ A breaking change includes:
 | Module format | ESM with TypeScript declarations |
 
 `@jeremie/chat-ai-sdk` and `@jeremie/chat-client` declare AI SDK as a peer dependency so a consumer owns one runtime version. Provider packages remain application dependencies.
+
+`@jeremie/chat-core` owns only the minimal channel-neutral execution projection. Runtime-native events and diagnostics remain outside that client-facing contract; adapters may expose reviewed, namespaced, JSON-safe extension events without coupling the core to a provider or agent SDK.
 
 ## Compatibility guards
 

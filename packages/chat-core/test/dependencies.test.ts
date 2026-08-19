@@ -3,7 +3,16 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
 
-const forbiddenPackages = ["next", "react", "astro", "hono", "ai", "@ai-sdk/"];
+const forbiddenPackages = [
+  "next",
+  "react",
+  "astro",
+  "hono",
+  "ai",
+  "@ai-sdk/",
+  "@earendil-works/pi-",
+  "@mariozechner/pi-",
+];
 
 test("core source has no framework or AI SDK imports", async () => {
   const sourceDirectory = new URL("../src/", import.meta.url);

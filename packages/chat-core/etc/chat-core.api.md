@@ -8,6 +8,15 @@ import type { StandardJSONSchemaV1 } from '@standard-schema/spec';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 
 // @public (undocumented)
+export type ChatActivityEvent = {
+    type: "activity";
+    activityId: string;
+    name: string;
+    status: "running" | "completed" | "failed";
+    message?: string;
+};
+
+// @public (undocumented)
 export class ChatAuthorizationError extends ChatCoreError {
 }
 
@@ -39,8 +48,51 @@ export type ChatDomainAdapter<Actor, Resource, Context, Message, Tools extends C
     plugins?: ChatPlugin<Actor, Resource, Context, Message>[];
 };
 
+// @public
+export type ChatErrorEvent = {
+    type: "error";
+    code: string;
+    message: string;
+    retryable: boolean;
+};
+
+// @public (undocumented)
+export type ChatEventStream<ExtensionEvent extends ChatExtensionEvent = never> = AsyncIterable<ChatStreamEvent<ExtensionEvent>>;
+
 // @public (undocumented)
 export type ChatExecutionMetadata = DeepReadonly<Record<string, unknown>>;
+
+// @public
+export type ChatExecutionRequest<Actor, Resource, Message> = {
+    actor: Actor;
+    resource: Resource;
+    messages: readonly Message[];
+    abortSignal?: AbortSignal;
+    metadata?: ChatExecutionMetadata;
+};
+
+// @public
+export type ChatExecutor<Request, ExtensionEvent extends ChatExtensionEvent = never> = {
+    execute(request: Request): ChatEventStream<ExtensionEvent>;
+};
+
+// @public
+export type ChatExtensionEvent<Type extends `${string}:${string}` = `${string}:${string}`, Data extends ChatJsonValue = ChatJsonValue> = {
+    type: Type;
+    data: Data;
+};
+
+// @public
+export type ChatFinishEvent = {
+    type: "finish";
+    cancelled: boolean;
+    reason?: string;
+};
+
+// @public
+export type ChatJsonValue = null | boolean | number | string | readonly ChatJsonValue[] | {
+    readonly [key: string]: ChatJsonValue;
+};
 
 // @public (undocumented)
 export class ChatMessageValidationError extends ChatCoreError {
@@ -75,12 +127,30 @@ export type ChatSchema<T> = {
     parse(value: unknown): T;
 };
 
+// @public
+export type ChatStreamEvent<ExtensionEvent extends ChatExtensionEvent = never> = PortableChatStreamEvent | ExtensionEvent;
+
+// @public (undocumented)
+export type ChatTextDeltaEvent = {
+    type: "text-delta";
+    delta: string;
+};
+
 // @public (undocumented)
 export type ChatToolDefinition<Input, Output, Actor, Resource, Context> = {
     description: string;
     inputSchema: ChatToolSchema<Input>;
     outputSchema?: ChatToolSchema<Output>;
     execute?: (input: Input, context: ChatToolExecutionContext<Actor, Resource, Context>) => MaybePromise<Output>;
+};
+
+// @public (undocumented)
+export type ChatToolEndEvent = {
+    type: "tool-end";
+    toolCallId: string;
+    toolName: string;
+    isError: boolean;
+    output?: ChatJsonValue;
 };
 
 // @public (undocumented)
@@ -98,6 +168,22 @@ export type ChatToolSchema<T> = StandardSchemaV1<unknown, T> & StandardJSONSchem
 
 // @public (undocumented)
 export type ChatToolSet<Actor, Resource, Context> = Record<string, ChatToolDefinition<any, any, Actor, Resource, Context>>;
+
+// @public (undocumented)
+export type ChatToolStartEvent = {
+    type: "tool-start";
+    toolCallId: string;
+    toolName: string;
+    input?: ChatJsonValue;
+};
+
+// @public (undocumented)
+export type ChatToolUpdateEvent = {
+    type: "tool-update";
+    toolCallId: string;
+    toolName: string;
+    update?: ChatJsonValue;
+};
 
 // @public (undocumented)
 export type DeepReadonly<T> = T extends (...args: any[]) => unknown ? T : T extends readonly (infer Item)[] ? readonly DeepReadonly<Item>[] : T extends object ? {
@@ -120,8 +206,14 @@ export class DuplicateChatPluginError extends ChatCoreError {
     readonly pluginName: string;
 }
 
+// @public
+export function isTerminalChatStreamEvent(event: PortableChatStreamEvent): event is ChatErrorEvent | ChatFinishEvent;
+
 // @public (undocumented)
 export type MaybePromise<T> = T | Promise<T>;
+
+// @public
+export type PortableChatStreamEvent = ChatTextDeltaEvent | ChatActivityEvent | ChatToolStartEvent | ChatToolUpdateEvent | ChatToolEndEvent | ChatErrorEvent | ChatFinishEvent;
 
 // @public (undocumented)
 export type PrepareChatRequest<Actor, Resource, Message> = {
