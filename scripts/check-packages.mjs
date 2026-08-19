@@ -102,6 +102,9 @@ const expectedEntries = {
   "@jeremie/chat-ai-sdk": [
     "package/LICENSE",
     "package/README.md",
+    "package/dist/event-stream.d.ts",
+    "package/dist/event-stream.js",
+    "package/dist/event-stream.js.map",
     "package/dist/index.d.ts",
     "package/dist/index.js",
     "package/dist/index.js.map",

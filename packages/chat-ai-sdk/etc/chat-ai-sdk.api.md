@@ -4,6 +4,9 @@
 
 ```ts
 
+import type { ChatActivityEvent } from '@jeremie/chat-core';
+import type { ChatErrorEvent } from '@jeremie/chat-core';
+import type { ChatEventStream } from '@jeremie/chat-core';
 import { ChatExecutionMetadata } from '@jeremie/chat-core';
 import { ChatRuntime } from '@jeremie/chat-core';
 import { ChatToolExecutionContext } from '@jeremie/chat-core';
@@ -13,7 +16,35 @@ import { PreparedChatRequest } from '@jeremie/chat-core';
 import { ToolSet } from 'ai';
 import { UIDataTypes } from 'ai';
 import { UIMessage } from 'ai';
+import { UIMessageChunk } from 'ai';
 import { UITools } from 'ai';
+
+// @public
+export type AiSdkChatActivityData = Omit<ChatActivityEvent, "type">;
+
+// @public
+export type AiSdkChatDataTypes = {
+    "chat-activity": AiSdkChatActivityData;
+    "chat-error": AiSdkChatErrorData;
+};
+
+// @public
+export type AiSdkChatErrorData = Omit<ChatErrorEvent, "type">;
+
+// @public
+export type AiSdkChatEventResponseOptions = AiSdkChatEventStreamOptions & {
+    responseInit?: ResponseInit;
+};
+
+// @public
+export type AiSdkChatEventStreamOptions = {
+    events: ChatEventStream;
+    onError?: (error: unknown) => void;
+    generateId?: () => string;
+};
+
+// @public
+export type AiSdkChatEventUIMessage = UIMessage<unknown, AiSdkChatDataTypes>;
 
 // @public (undocumented)
 export type AiSdkChatOptions<Actor, Resource, Context, Tools extends ChatToolSet<Actor, Resource, Context>> = {
@@ -37,6 +68,12 @@ export type AiSdkToolExecutionContext<Actor, Resource, Context> = Omit<ChatToolE
 
 // @public (undocumented)
 export type AiSdkToolExecutionContextProvider<Actor, Resource, Context> = () => AiSdkToolExecutionContext<Actor, Resource, Context>;
+
+// @public
+export function createAiSdkChatEventResponse(options: AiSdkChatEventResponseOptions): Response;
+
+// @public
+export function createAiSdkChatEventStream(options: AiSdkChatEventStreamOptions): ReadableStream<UIMessageChunk>;
 
 // @public (undocumented)
 export function createAiSdkUIMessageResponse<Actor, Resource, Context, Tools extends ChatToolSet<Actor, Resource, Context>>(options: AiSdkChatOptions<Actor, Resource, Context, Tools>): Promise<Response>;

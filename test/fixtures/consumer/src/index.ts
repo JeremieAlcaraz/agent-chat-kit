@@ -7,6 +7,7 @@ import {
   type ChatExecutor,
 } from "@jeremie/chat-core";
 import {
+  createAiSdkChatEventResponse,
   createAiSdkUIMessageResponse,
   prepareAiSdkChat,
 } from "@jeremie/chat-ai-sdk";
@@ -44,6 +45,17 @@ for await (const event of portableExecutor.execute({
 })) portableEvents.push(event);
 assert.equal(portableEvents[0]?.type, "text-delta");
 assert.equal(isTerminalChatStreamEvent(portableEvents.at(-1)!), true);
+
+const portableUiResponse = createAiSdkChatEventResponse({
+  events: portableExecutor.execute({
+    actor: { id: "consumer-user" },
+    resource: { projectId: "apollo" },
+    messages: [{ text: "portable-to-ui-stream" }],
+  }),
+});
+const portableUiBody = await portableUiResponse.text();
+assert.match(portableUiBody, /portable-to-ui-stream/);
+assert.match(portableUiBody, /\[DONE\]/);
 
 const serverExecutions: string[] = [];
 const tools = {
