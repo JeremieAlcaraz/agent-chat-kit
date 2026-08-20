@@ -1,6 +1,6 @@
 {
   "name": "@jeremie/chat-pi",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Server-only Pi SDK runtime adapter for channel-neutral chat execution.",
   "license": "MIT",
   "author": "Jérémie Alcaraz",
