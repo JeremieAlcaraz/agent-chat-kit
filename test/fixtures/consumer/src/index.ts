@@ -12,6 +12,11 @@ import {
   prepareAiSdkChat,
 } from "@jeremie/chat-ai-sdk";
 import {
+  createPiChatExecutor,
+  type PiChatSession,
+  type PiRuntimeEvent,
+} from "@jeremie/chat-pi";
+import {
   ObservableChat,
   createPortableChatTransport,
 } from "@jeremie/chat-client";
@@ -45,6 +50,42 @@ for await (const event of portableExecutor.execute({
 })) portableEvents.push(event);
 assert.equal(portableEvents[0]?.type, "text-delta");
 assert.equal(isTerminalChatStreamEvent(portableEvents.at(-1)!), true);
+
+let piListener: ((event: PiRuntimeEvent) => void) | undefined;
+const piSession: PiChatSession = {
+  subscribe(listener) {
+    piListener = listener;
+    return () => { piListener = undefined; };
+  },
+  async prompt(text) {
+    assert.equal(text, "Run the Pi lifecycle");
+    piListener?.({
+      type: "message_update",
+      assistantMessageEvent: { type: "text_delta", delta: "Pi lifecycle passed" },
+    });
+    piListener?.({
+      type: "tool_execution_end",
+      toolCallId: "consumer-tool-1",
+      toolName: "fixture_lookup",
+      result: { safe: true },
+      isError: false,
+    });
+  },
+  async abort() {},
+  dispose() {},
+};
+const piExecutor = createPiChatExecutor({
+  createSession: () => piSession,
+  buildPrompt: () => "Run the Pi lifecycle",
+  selectToolOutput: (output) => output as { safe: boolean },
+});
+const piEvents = [];
+for await (const event of piExecutor.execute({})) piEvents.push(event);
+assert.deepEqual(piEvents, [
+  { type: "text-delta", delta: "Pi lifecycle passed" },
+  { type: "tool-end", toolCallId: "consumer-tool-1", toolName: "fixture_lookup", isError: false, output: { safe: true } },
+  { type: "finish", cancelled: false },
+]);
 
 const portableUiResponse = createAiSdkChatEventResponse({
   events: portableExecutor.execute({

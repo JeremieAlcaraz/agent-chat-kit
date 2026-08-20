@@ -245,6 +245,7 @@ try {
     const manifest = JSON.parse(await readFile(templatePath, "utf8"));
     manifest.dependencies.ai = aiVersion;
     manifest.dependencies["@jeremie/chat-core"] = localCore;
+    manifest.dependencies["@jeremie/chat-pi"] = `file:${piTarball.replaceAll("\\", "/")}`;
     manifest.dependencies["@jeremie/chat-ai-sdk"] = `file:${aiSdkTarball.replaceAll("\\", "/")}`;
     manifest.dependencies["@jeremie/chat-http"] = localHttp;
     manifest.dependencies["@jeremie/chat-hono"] = `file:${honoTarball.replaceAll("\\", "/")}`;
@@ -259,7 +260,9 @@ try {
     await rm(templatePath);
 
     console.log(`\nConsumer fixture with ai@${aiVersion}: ${directory}`);
-    run(pnpm, ["install", "--no-frozen-lockfile"], directory);
+    // Consumer validation must not depend on arbitrary third-party install hooks;
+    // all package artifacts under test are already built and packed above.
+    run(pnpm, ["install", "--no-frozen-lockfile", "--ignore-scripts"], directory);
     run(pnpm, ["run", "check"], directory);
     if (executeFixture) run(pnpm, ["run", "start"], directory);
   }
