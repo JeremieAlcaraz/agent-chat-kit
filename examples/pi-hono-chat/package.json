@@ -1,0 +1,28 @@
+{
+  "name": "@jeremie/pi-hono-chat-example",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/server.js",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@earendil-works/pi-coding-agent": "0.84.1",
+    "@hono/node-server": "2.0.10",
+    "@jeremie/chat-ai-sdk": "workspace:*",
+    "@jeremie/chat-core": "workspace:*",
+    "@jeremie/chat-hono": "workspace:*",
+    "@jeremie/chat-http": "workspace:*",
+    "@jeremie/chat-pi": "workspace:*",
+    "hono": "4.12.30",
+    "typebox": "1.3.7",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.1",
+    "typescript": "5.9.3"
+  }
+}
