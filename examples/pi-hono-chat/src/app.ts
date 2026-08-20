@@ -56,7 +56,9 @@ function createDefaultPiExecutor(options: {
     cwd: options.cwd,
     agentDir: options.agentDir,
     allowedTools: ["reference_lookup"],
-    additionalExtensionPaths: [join(options.cwd, ".pi", "extensions")],
+    additionalExtensionPaths: [
+      join(options.cwd, ".pi", "extensions", "reference-lookup.ts"),
+    ],
     sessionStore,
     resolveSessionIdentity(request) {
       return {
