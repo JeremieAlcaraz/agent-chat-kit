@@ -4,6 +4,7 @@ import type { ChatExecutor, ChatStreamEvent } from "@jeremie/chat-core";
 import {
   createPiHonoChatApp,
   createPiHonoPiApp,
+  selectReferenceLookupOutput,
   type PiHonoRequest,
 } from "../dist/app.js";
 
@@ -32,6 +33,20 @@ function createExecutor(options: {
     },
   };
 }
+
+test("projects only safe reference text from a Pi tool result", () => {
+  assert.deepEqual(
+    selectReferenceLookupOutput({
+      content: [{ type: "text", text: "Portable contract" }],
+      details: { internal: "not exposed" },
+    }, { toolName: "reference_lookup" }),
+    { text: "Portable contract" },
+  );
+  assert.equal(
+    selectReferenceLookupOutput({ content: [{ type: "text", text: "hidden" }] }, { toolName: "other_tool" }),
+    undefined,
+  );
+});
 
 test("streams a Pi-owned response through Hono and the UI message protocol", async () => {
   const app = createPiHonoChatApp({ executor: createExecutor() });

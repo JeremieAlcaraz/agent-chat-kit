@@ -45,6 +45,30 @@ function latestUserText(messages: readonly PiMessage[]): string {
     .trim();
 }
 
+/** Project only the safe text from the reference tool result into the portable stream. */
+export function selectReferenceLookupOutput(
+  output: unknown,
+  context: { toolName: string },
+): { text: string } | undefined {
+  if (context.toolName !== "reference_lookup" || !output || typeof output !== "object") {
+    return undefined;
+  }
+  const content = (output as { content?: unknown }).content;
+  if (!Array.isArray(content)) return undefined;
+  const text = content
+    .filter((part): part is { type: "text"; text: string } => (
+      !!part
+      && typeof part === "object"
+      && (part as { type?: unknown }).type === "text"
+      && typeof (part as { text?: unknown }).text === "string"
+    ))
+    .map((part) => part.text)
+    .join(" ")
+    .trim()
+    .slice(0, 2_000);
+  return text ? { text } : undefined;
+}
+
 function createDefaultPiExecutor(options: {
   cwd: string;
   agentDir: string;
@@ -72,6 +96,7 @@ function createDefaultPiExecutor(options: {
       if (!prompt) throw new Error("The request has no user text.");
       return prompt;
     },
+    selectToolOutput: selectReferenceLookupOutput,
   };
   return createPiSdkSessionChatExecutor(sdkOptions);
 }
