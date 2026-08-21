@@ -41,6 +41,12 @@ export type PiRuntimeEventContext<Request> = {
   request: Request;
 };
 
+/** Run the native prompt lifecycle inside an application-owned request scope. */
+export type PiRequestScope<Request> = <T>(
+  request: Request,
+  action: () => MaybePromise<T>,
+) => MaybePromise<T>;
+
 export type PiToolEventContext<Request> = PiRuntimeEventContext<Request> & {
   toolCallId: string;
   toolName: string;
@@ -55,6 +61,8 @@ export type PiChatExecutorOptions<Request> = {
     context: PiRuntimeEventContext<Request>,
   ) => void;
   onObserverError?: (error: unknown) => void;
+  /** Optional request-local scope for AsyncLocalStorage, tracing, or tenant context. */
+  runInRequestScope?: PiRequestScope<Request>;
   /** Select explicitly reviewed, user-visible tool input. Omit to expose no input. */
   selectToolInput?: (
     input: unknown,

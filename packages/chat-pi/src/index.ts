@@ -19,6 +19,7 @@ export function createPiSdkChatExecutor<Request>(
     buildPrompt: options.buildPrompt,
     onRuntimeEvent: options.onRuntimeEvent,
     onObserverError: options.onObserverError,
+    runInRequestScope: options.runInRequestScope,
     selectToolInput: options.selectToolInput,
     selectToolUpdate: options.selectToolUpdate,
     selectToolOutput: options.selectToolOutput,

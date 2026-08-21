@@ -54,6 +54,7 @@ export type PiChatExecutorOptions<Request> = {
     buildPrompt: (request: Request) => MaybePromise<string>;
     onRuntimeEvent?: (event: PiRuntimeEvent, context: PiRuntimeEventContext<Request>) => void;
     onObserverError?: (error: unknown) => void;
+    runInRequestScope?: PiRequestScope<Request>;
     selectToolInput?: (input: unknown, context: PiToolEventContext<Request>) => ChatJsonValue | undefined;
     selectToolUpdate?: (update: unknown, context: PiToolEventContext<Request>) => ChatJsonValue | undefined;
     selectToolOutput?: (output: unknown, context: PiToolEventContext<Request>) => ChatJsonValue | undefined;
@@ -91,6 +92,9 @@ export type PiEventMappingOptions<Request> = Pick<PiChatExecutorOptions<Request>
 export type PiLeasedChatExecutorOptions<Request> = Omit<PiChatExecutorOptions<Request>, "createSession"> & {
     acquireSession: PiChatSessionProvider<Request>;
 };
+
+// @public
+export type PiRequestScope<Request> = <T>(request: Request, action: () => MaybePromise<T>) => MaybePromise<T>;
 
 // @public
 export type PiRuntimeEvent = {

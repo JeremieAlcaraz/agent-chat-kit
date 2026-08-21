@@ -195,7 +195,11 @@ export function createPiChatExecutorWithSessionProvider<Request>(
         promptTask = Promise.resolve();
       } else {
         try {
-          promptTask = activeSession.prompt(prompt).then(
+          promptTask = Promise.resolve(
+            options.runInRequestScope
+              ? options.runInRequestScope(request, () => activeSession.prompt(prompt))
+              : activeSession.prompt(prompt),
+          ).then(
             () => {
               promptSettled = true;
               outcome = abortRequested || signal?.aborted ? "cancelled" : "completed";
@@ -261,6 +265,7 @@ export function createPiChatExecutor<Request>(
     buildPrompt: options.buildPrompt,
     onRuntimeEvent: options.onRuntimeEvent,
     onObserverError: options.onObserverError,
+    runInRequestScope: options.runInRequestScope,
     selectToolInput: options.selectToolInput,
     selectToolUpdate: options.selectToolUpdate,
     selectToolOutput: options.selectToolOutput,

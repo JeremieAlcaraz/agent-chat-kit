@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { AsyncLocalStorage } from "node:async_hooks";
 import test from "node:test";
 import {
   createPiChatExecutor,
@@ -42,6 +43,33 @@ class FakeSession implements PiChatSession {
 function nativeEvent(value: unknown): PiRuntimeEvent {
   return value as PiRuntimeEvent;
 }
+
+test("runs the native prompt lifecycle inside the application request scope", async () => {
+  const storage = new AsyncLocalStorage<string>();
+  const session = new FakeSession();
+  let promptScope: string | undefined;
+  let eventScope: string | undefined;
+  session.promptImplementation = async () => {
+    promptScope = storage.getStore();
+    await Promise.resolve();
+    eventScope = storage.getStore();
+    session.emit(nativeEvent({
+      type: "message_update",
+      assistantMessageEvent: { type: "text_delta", delta: "scoped" },
+    }));
+  };
+  const executor = createPiChatExecutor({
+    createSession: () => session,
+    buildPrompt: (request: { prompt: string; scope: string }) => request.prompt,
+    runInRequestScope: (request, action) => storage.run(request.scope, action),
+  });
+  const events = [];
+  for await (const event of executor.execute({ prompt: "Hello", scope: "owner-1" })) events.push(event);
+  assert.equal(promptScope, "owner-1");
+  assert.equal(eventScope, "owner-1");
+  assert.equal(storage.getStore(), undefined);
+  assert.equal(events.some((event) => event.type === "text-delta"), true);
+});
 
 test("streams portable text and tool lifecycles without raw payloads by default", async () => {
   const session = new FakeSession();
