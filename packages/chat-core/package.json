@@ -1,6 +1,6 @@
 {
   "name": "@jeremie/chat-core",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Framework-neutral contracts and orchestration for modular AI chat applications.",
   "license": "MIT",
   "author": "Jérémie Alcaraz",

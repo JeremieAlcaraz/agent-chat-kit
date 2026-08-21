@@ -1,6 +1,6 @@
 {
   "name": "@jeremie/chat-client",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Framework-neutral browser chat state and transport for the portable chat protocol.",
   "license": "MIT",
   "author": "Jérémie Alcaraz",
