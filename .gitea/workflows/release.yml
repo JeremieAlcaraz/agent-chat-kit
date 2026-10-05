@@ -86,7 +86,7 @@ jobs:
 
           version="${GITHUB_REF_NAME:-${GITEA_REF_NAME}}"
           version="${version#v}"
-          for package in chat-core chat-ai-sdk chat-http chat-hono chat-client; do
+          for package in chat-core chat-actions chat-pi chat-ai-sdk chat-http chat-hono chat-client; do
             published="$(pnpm view "${package_scope}/${package}" version --registry "${registry}")"
             test "${published}" = "${version}"
           done

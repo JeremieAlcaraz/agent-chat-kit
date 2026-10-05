@@ -5,6 +5,7 @@ Use the smallest set of layers that matches the application boundary. Packages a
 | Package | Role | Use it when | Does not own |
 | --- | --- | --- | --- |
 | `@jeremie/chat-core` | Channel-neutral contracts, execution requests, portable events, validation, bridges, and tools | Every server integration needs the shared chat contract | Pi, Hono, AI SDK, Telegram, model providers, or product data |
+| `@jeremie/chat-actions` | Optional typed actions: validate, authorize, execute; thin projection to core tools | An application endpoint and chat tool share the same operation | Routes, registries, authentication, storage, approval, retries, or UI |
 | `@jeremie/chat-pi` | Server-only Pi SDK adapter, session lifecycle, cancellation, tool allowlists, and Pi-to-portable event projection | Pi is the agent runtime and sessions/tools should remain server-owned | Web UI, Hono, Telegram, model credentials, or application authorization |
 | `@jeremie/chat-ai-sdk` | AI SDK model runtime and/or encoder from portable events to `UIMessageStream`/SSE | A Web client consumes the AI SDK UI message protocol, or an application uses AI SDK models | The Pi agent loop, HTTP routing, authentication, or product context |
 | `@jeremie/chat-http` | Framework-neutral Web `Request`/`Response` parsing, limits, request IDs, errors, and cancellation | The application needs a portable HTTP chat boundary | A framework router, agent runtime, model provider, or UI state |
@@ -49,9 +50,22 @@ Reference implementation: [`examples/hono-chat/`](../examples/hono-chat/README.m
 
 Add `chat-client` when the browser needs portable observable state and transport. It is optional; a consuming application can use its own UI state and call the HTTP boundary directly.
 
+### Shared application actions (optional)
+
+An authenticated endpoint calls `executeChatAction(action, input, serverContext)`;
+`toChatTool(action)` projects the same action into a domain adapter's `tools`.
+No extra transport or registry is needed. See
+[`chat-actions/README.md`](../packages/chat-actions/README.md) and the
+[architecture decision](adr/shared-actions.md).
+
+The tool projection executes directly: it does **not** enforce human approval.
+Do not expose reviewed live mutations this way; proposal/confirmation is a
+separate application boundary (issue #34).
+
 ## Rules of thumb
 
 - Start with `chat-core` for the contract.
+- Add `chat-actions` only when UI endpoints and tools need a shared operation; do not add it to a model-only chat.
 - Add exactly one agent/model runtime: `chat-pi` or `chat-ai-sdk`, unless Pi events are intentionally encoded for a Web UI.
 - Add `chat-http` for a framework-neutral HTTP boundary.
 - Add `chat-hono` only when the server router is Hono.

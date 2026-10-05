@@ -79,6 +79,26 @@ const expectedEntries = {
     "package/dist/stream.js.map",
     "package/package.json",
   ],
+  "@jeremie/chat-actions": [
+    "package/LICENSE",
+    "package/README.md",
+    "package/dist/chat-tools.d.ts",
+    "package/dist/chat-tools.js",
+    "package/dist/chat-tools.js.map",
+    "package/dist/contracts.d.ts",
+    "package/dist/contracts.js",
+    "package/dist/contracts.js.map",
+    "package/dist/errors.d.ts",
+    "package/dist/errors.js",
+    "package/dist/errors.js.map",
+    "package/dist/index.d.ts",
+    "package/dist/index.js",
+    "package/dist/index.js.map",
+    "package/dist/runtime.d.ts",
+    "package/dist/runtime.js",
+    "package/dist/runtime.js.map",
+    "package/package.json",
+  ],
   "@jeremie/chat-pi": [
     "package/LICENSE",
     "package/README.md",
@@ -185,13 +205,14 @@ try {
   await mkdir(artifacts, { recursive: true });
 
   // Prove that package builds remove obsolete output before packing.
-  for (const packageDirectory of ["chat-core", "chat-pi", "chat-ai-sdk", "chat-http", "chat-hono", "chat-client"]) {
+  for (const packageDirectory of ["chat-core", "chat-actions", "chat-pi", "chat-ai-sdk", "chat-http", "chat-hono", "chat-client"]) {
     const dist = join(root, "packages", packageDirectory, "dist");
     await mkdir(dist, { recursive: true });
     await writeFile(join(dist, "stale-file-that-must-not-ship.js"), "throw new Error('stale');\n");
   }
 
   run(pnpm, ["--filter", "@jeremie/chat-core", "pack", "--pack-destination", artifacts]);
+  run(pnpm, ["--filter", "@jeremie/chat-actions", "pack", "--pack-destination", artifacts]);
   run(pnpm, ["--filter", "@jeremie/chat-pi", "pack", "--pack-destination", artifacts]);
   run(pnpm, ["--filter", "@jeremie/chat-ai-sdk", "pack", "--pack-destination", artifacts]);
   run(pnpm, ["--filter", "@jeremie/chat-http", "pack", "--pack-destination", artifacts]);
@@ -199,18 +220,23 @@ try {
   run(pnpm, ["--filter", "@jeremie/chat-client", "pack", "--pack-destination", artifacts]);
 
   const coreTarball = await findTarball("chat-core");
+  const actionsTarball = await findTarball("chat-actions");
   const piTarball = await findTarball("chat-pi");
   const aiSdkTarball = await findTarball("chat-ai-sdk");
   const httpTarball = await findTarball("chat-http");
   const honoTarball = await findTarball("chat-hono");
   const clientTarball = await findTarball("chat-client");
   const coreManifest = await inspectTarball(coreTarball, "@jeremie/chat-core");
+  const actionsManifest = await inspectTarball(actionsTarball, "@jeremie/chat-actions");
   const piManifest = await inspectTarball(piTarball, "@jeremie/chat-pi");
   const aiSdkManifest = await inspectTarball(aiSdkTarball, "@jeremie/chat-ai-sdk");
   const httpManifest = await inspectTarball(httpTarball, "@jeremie/chat-http");
   const honoManifest = await inspectTarball(honoTarball, "@jeremie/chat-hono");
   const clientManifest = await inspectTarball(clientTarball, "@jeremie/chat-client");
 
+  if (actionsManifest.dependencies?.["@jeremie/chat-core"] !== coreManifest.version) {
+    throw new Error("chat-actions does not depend on the packed chat-core version");
+  }
   if (piManifest.dependencies?.["@jeremie/chat-core"] !== coreManifest.version) {
     throw new Error("chat-pi does not depend on the packed chat-core version");
   }
@@ -245,6 +271,7 @@ try {
     const manifest = JSON.parse(await readFile(templatePath, "utf8"));
     manifest.dependencies.ai = aiVersion;
     manifest.dependencies["@jeremie/chat-core"] = localCore;
+    manifest.dependencies["@jeremie/chat-actions"] = `file:${actionsTarball.replaceAll("\\", "/")}`;
     manifest.dependencies["@jeremie/chat-pi"] = `file:${piTarball.replaceAll("\\", "/")}`;
     manifest.dependencies["@jeremie/chat-ai-sdk"] = `file:${aiSdkTarball.replaceAll("\\", "/")}`;
     manifest.dependencies["@jeremie/chat-http"] = localHttp;

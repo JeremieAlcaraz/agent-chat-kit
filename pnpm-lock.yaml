@@ -129,6 +129,9 @@ importers:
       '@astrojs/node':
         specifier: 11.0.2
         version: 11.0.2(astro@7.1.0(@emnapi/core@1.11.1)(@emnapi/runtime@1.11.2)(@types/node@26.1.1)(jiti@2.7.0)(yaml@2.9.0))
+      '@jeremie/chat-actions':
+        specifier: workspace:*
+        version: link:../../packages/chat-actions
       '@jeremie/chat-ai-sdk':
         specifier: workspace:*
         version: link:../../packages/chat-ai-sdk
@@ -237,6 +240,22 @@ importers:
       typescript:
         specifier: 5.9.3
         version: 5.9.3
+
+  packages/chat-actions:
+    dependencies:
+      '@jeremie/chat-core':
+        specifier: workspace:*
+        version: link:../chat-core
+    devDependencies:
+      '@types/node':
+        specifier: ^26.1.1
+        version: 26.1.1
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      zod:
+        specifier: 4.4.3
+        version: 4.4.3
 
   packages/chat-ai-sdk:
     dependencies:

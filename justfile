@@ -34,3 +34,22 @@ consumer-check:
 # Keep the generated consumer directory so it can be inspected manually.
 consumer-show:
     node scripts/check-packages.mjs --keep
+
+# Run the disposable relational smoke in the existing Astro consumer (no browser opening).
+smoke-relations:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    pnpm packages:build
+    if [[ -f .env.local ]]; then
+      set -a
+      source .env.local
+      set +a
+    fi
+    exec pnpm --filter @jeremie/astro-chat-example dev --host 127.0.0.1
+
+# Model-free tests, types, and build for the existing Astro consumer + relational smoke.
+smoke-relations-test:
+    pnpm packages:build
+    pnpm --filter @jeremie/astro-chat-example test
+    pnpm --filter @jeremie/astro-chat-example check
+    pnpm --filter @jeremie/astro-chat-example build

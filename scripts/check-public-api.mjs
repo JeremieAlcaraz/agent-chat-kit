@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import process from "node:process";
 
-const packages = ["chat-core", "chat-pi", "chat-ai-sdk", "chat-http", "chat-hono", "chat-client"];
+const packages = ["chat-core", "chat-actions", "chat-pi", "chat-ai-sdk", "chat-http", "chat-hono", "chat-client"];
 const executable = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
 
 for (const packageName of packages) {

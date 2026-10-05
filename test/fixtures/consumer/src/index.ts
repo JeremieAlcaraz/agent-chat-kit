@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
 import {
+  defineChatAction,
+  executeChatAction,
+  toChatTool,
+  ChatActionError,
+  type ChatActionContext,
+} from "@jeremie/chat-actions";
+import {
   defineChatAdapter,
   defineChatRuntime,
   isTerminalChatStreamEvent,
@@ -99,21 +106,61 @@ assert.match(portableUiBody, /portable-to-ui-stream/);
 assert.match(portableUiBody, /\[DONE\]/);
 
 const serverExecutions: string[] = [];
+type ActionContext = ChatActionContext<Actor, Resource, Context>;
+const projectStatusAction = defineChatAction({
+  id: "projectStatus", version: 1, kind: "read",
+  description: "Read project status on the server.",
+  inputSchema: z.object({ detail: z.string().trim().min(1) }),
+  outputSchema: z.string(),
+  authorize(_input, context: ActionContext) {
+    return context.actor.id === "consumer-user" && context.resource.projectId === "apollo";
+  },
+  execute({ detail }, context: ActionContext) {
+    assert.ok(context.operationId);
+    serverExecutions.push(detail);
+    return `status:${detail}`;
+  },
+});
+
+// An in-memory mutation proves handler parity, not production approval.
+const fakeNotes: string[] = [];
+const rememberNote = defineChatAction({
+  id: "fakeRememberNote", version: 1, kind: "mutation",
+  description: "Store a fake note in memory.",
+  inputSchema: z.object({ text: z.string().trim().min(1) }),
+  outputSchema: z.object({ count: z.number() }),
+  authorize: (_input, context: ActionContext) => context.actor.id === "consumer-user",
+  execute({ text }) {
+    fakeNotes.push(text);
+    return { count: fakeNotes.length };
+  },
+});
+const trustedActionContext: ActionContext = {
+  actor: { id: "consumer-user" }, resource: { projectId: "apollo" },
+  context: { projectName: "Apollo" }, operationId: "consumer-action-1", metadata: {},
+};
+const typedActionResult: { count: number } = await executeChatAction(rememberNote, { text: " direct " }, trustedActionContext);
+assert.deepEqual(typedActionResult, { count: 1 });
+const noteTool = toChatTool(rememberNote);
+assert.deepEqual(await noteTool.execute!({ text: " tool " }, {
+  actor: trustedActionContext.actor, resource: trustedActionContext.resource,
+  context: trustedActionContext.context, toolCallId: "consumer-tool-note", metadata: {},
+}), { count: 2 });
+assert.deepEqual(fakeNotes, ["direct", "tool"]);
+await assert.rejects(executeChatAction(rememberNote, { text: "" }, trustedActionContext),
+  (error: unknown) => error instanceof ChatActionError && error.code === "invalid_input");
+await assert.rejects(executeChatAction(rememberNote, { text: "forbidden" }, {
+  ...trustedActionContext, actor: { id: "other-user" },
+}));
+assert.equal(fakeNotes.length, 2);
+
 const tools = {
   rememberDecision: {
     description: "Remember a project decision in the consuming application.",
     inputSchema: z.object({ decision: z.string() }),
     outputSchema: z.string(),
   },
-  projectStatus: {
-    description: "Read project status on the server.",
-    inputSchema: z.object({ detail: z.string() }),
-    outputSchema: z.string(),
-    execute({ detail }: { detail: string }) {
-      serverExecutions.push(detail);
-      return `status:${detail}`;
-    },
-  },
+  projectStatus: toChatTool(projectStatusAction),
 };
 
 const adapter = defineChatAdapter<Actor, Resource, Context, UIMessage, typeof tools>({

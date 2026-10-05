@@ -10,7 +10,7 @@ import {
 } from "./compatibility-policy.mjs";
 import { loadReleaseConfig } from "./release-config.mjs";
 
-const packageDirectories = ["chat-core", "chat-pi", "chat-ai-sdk", "chat-http", "chat-hono", "chat-client"];
+const packageDirectories = ["chat-core", "chat-actions", "chat-pi", "chat-ai-sdk", "chat-http", "chat-hono", "chat-client"];
 const releaseConfig = loadReleaseConfig({});
 const expectedRegistry = releaseConfig.registry;
 const manifests = [];
