@@ -59,19 +59,26 @@
       const mode = get<HTMLSelectElement>("#mode");
       const prompt = get<HTMLTextAreaElement>("#prompt");
       const headers = { "x-relations-smoke": "1" };
+      let modeInitialized = false;
       let changing = false;
       let streaming = false;
       let previousStatus = "ready";
       let chat: ObservableChat;
 
       function controls() {
-        get<HTMLButtonElement>("#add").disabled = changing || streaming;
-        get<HTMLButtonElement>("#reset").disabled = changing || streaming;
-        get<HTMLButtonElement>("#send").disabled = changing || streaming;
+        const busy = !modeInitialized || changing || streaming;
+        get<HTMLButtonElement>("#add").disabled = busy;
+        get<HTMLButtonElement>("#reset").disabled = busy;
+        get<HTMLButtonElement>("#send").disabled = busy;
         get<HTMLButtonElement>("#stop").disabled = !streaming;
-        get<HTMLButtonElement>("#new-chat").disabled = changing || streaming;
-        mode.disabled = changing || streaming;
-        for (const button of list.querySelectorAll("button")) button.disabled = changing || streaming;
+        get<HTMLButtonElement>("#new-chat").disabled = busy;
+        mode.disabled = busy;
+        for (const button of list.querySelectorAll("button")) button.disabled = busy;
+      }
+      function updateModeNotice() {
+        get("#mode-notice").textContent = mode.value === "live"
+          ? "Mode réel : messages et résultats d’outils sont envoyés à l’API maison Clover, modèle GPT-6 Luna. Ne saisis que des données fictives."
+          : "Mode simulé : commandes limitées, aucune clé, aucun coût. Les mêmes actions serveur sont exécutées.";
       }
       function renderContacts(contacts: Contact[]) {
         get("#count").textContent = String(contacts.length);
@@ -98,11 +105,17 @@
           renderContacts(data.contacts);
           const live = get<HTMLOptionElement>("#live-option");
           live.disabled = !data.liveReady; live.textContent = data.liveReady ? "Clover · GPT-6 Luna — API maison" : "Clover · GPT-6 Luna — configure CLOVER_API_KEY puis relance";
+          if (!modeInitialized) {
+            mode.value = data.liveReady ? "live" : "simulated";
+            modeInitialized = true;
+            updateModeNotice();
+          }
+          controls();
           if (dataStatus.textContent === "Chargement du carnet…") dataStatus.textContent = "Carnet fictif prêt.";
         } catch { dataStatus.textContent = "Carnet indisponible. Relance le serveur puis recharge la page."; }
       }
       async function runAction(action: "add" | "remove" | "reset", input: unknown) {
-        if (changing || streaming) return false;
+        if (!modeInitialized || changing || streaming) return false;
         changing = true; controls();
         try {
           const response = await fetch("/api/relations/action", { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify({ action, input }) });
@@ -149,21 +162,16 @@
       });
       get<HTMLFormElement>("#chat-form").addEventListener("submit", async (event) => {
         event.preventDefault();
-        const text = prompt.value.trim(); if (!text || changing || streaming) return;
+        const text = prompt.value.trim(); if (!text || !modeInitialized || changing || streaming) return;
         chat.clearError(); prompt.value = "";
         try { await chat.sendMessage({ text }); } catch { chatStatus.textContent = "Envoi impossible. Vérifie le serveur."; }
       });
       get("#stop").addEventListener("click", () => void chat.stop());
       get("#new-chat").addEventListener("click", startChat);
       get("#reset").addEventListener("click", async () => { if (await runAction("reset", {})) { form.reset(); prompt.value = ""; startChat(); } });
-      mode.addEventListener("change", () => {
-        startChat();
-        get("#mode-notice").textContent = mode.value === "live"
-          ? "Mode réel : messages et résultats d’outils sont envoyés à l’API maison Clover, modèle GPT-6 Luna. Ne saisis que des données fictives."
-          : "Mode simulé : commandes limitées, aucune clé, aucun coût. Les mêmes actions serveur sont exécutées.";
-      });
+      mode.addEventListener("change", () => { startChat(); updateModeNotice(); });
       for (const button of document.querySelectorAll<HTMLButtonElement>("[data-prompt]")) button.addEventListener("click", () => { prompt.value = button.dataset.prompt ?? ""; prompt.focus(); });
-      startChat(); void refresh();
+      startChat(); controls(); void refresh();
     </script>
   </body>
 </html>

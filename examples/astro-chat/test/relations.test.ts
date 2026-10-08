@@ -34,6 +34,40 @@ test("live model explicitly targets Clover Responses and GPT-6 Luna without Open
   assert.equal(model?.modelId, "gpt-6-luna");
 });
 
+test("Clover replays full unsaved assistant/tool history on generate and stream requests", async () => {
+  const bodies: Array<Record<string, unknown>> = [];
+  const model = createRelationsLiveModel("synthetic-clover-key", async (_url, init) => {
+    bodies.push(JSON.parse(String(init?.body)));
+    throw new Error("Captured synthetic wire request");
+  })!;
+  const options = {
+    prompt: [
+      { role: "user" as const, content: [{ type: "text" as const, text: "Ajoute Camille Martin" }] },
+      { role: "assistant" as const, content: [
+        { type: "tool-call" as const, toolCallId: "call_unsaved", toolName: "addContact", input: { name: "Camille Martin" }, providerOptions: { openai: { itemId: "fc_unsaved" } } },
+      ] },
+      { role: "tool" as const, content: [
+        { type: "tool-result" as const, toolCallId: "call_unsaved", toolName: "addContact", output: { type: "json" as const, value: { created: true } } },
+      ] },
+      { role: "assistant" as const, content: [
+        { type: "text" as const, text: "Camille Martin ajoutée.", providerOptions: { openai: { itemId: "msg_unsaved" } } },
+      ] },
+      { role: "user" as const, content: [{ type: "text" as const, text: "Liste les contacts, puis supprime Camille Martin." }] },
+    ],
+  };
+  await assert.rejects(async () => model.doGenerate(options));
+  await assert.rejects(async () => model.doStream(options));
+  assert.equal(bodies.length, 2);
+  for (const body of bodies) {
+    assert.equal(body.store, false);
+    const input = body.input as Array<Record<string, unknown>>;
+    assert.ok(!input.some((item) => item.type === "item_reference"));
+    assert.ok(input.some((item) => item.type === "function_call" && item.call_id === "call_unsaved"));
+    assert.ok(input.some((item) => item.type === "function_call_output" && item.call_id === "call_unsaved"));
+    assert.ok(input.some((item) => item.role === "assistant" && JSON.stringify(item.content).includes("Camille Martin ajoutée.")));
+  }
+});
+
 test("isolated fictional stores start with two records and no live provider", async () => {
   const a = createRelationsSmoke(); const b = createRelationsSmoke();
   assert.equal((await state(a)).contacts.length, 2);

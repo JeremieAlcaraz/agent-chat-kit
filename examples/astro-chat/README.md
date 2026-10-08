@@ -51,11 +51,11 @@ utilisables. Une annulation ne peut pas annuler un effet déjà effectué.
 
 ### Deux modes clairement séparés
 
-- **Simulé**, par défaut : aucune clé/coût. Commandes limitées à `Liste…`,
+- **Simulé**, disponible et sélectionné par défaut seulement sans clé Clover : aucune clé/coût. Commandes limitées à `Liste…`,
   `Ajoute <nom>[, email …][, note : …]`, `Supprime <nom exact>` (ou Retire/Enlève).
   C’est un modèle factice déterministe qui traverse le vrai transport SSE et les
   mêmes tools/actions serveur ; ce n’est pas une IA capable de langage libre.
-- **Clover · GPT-6 Luna**, à sélectionner explicitement : API maison
+- **Clover · GPT-6 Luna**, sélectionné par défaut quand la clé serveur est configurée : API maison
   `https://host.tailnet.example/v1`, protocole Responses, modèle exact
   `gpt-6-luna`. La recette charge les variables serveur de `.env.local` à la racine,
   si présent, ou conserve celles injectées dans l’environnement du lancement.
@@ -64,6 +64,9 @@ utilisables. Une annulation ne peut pas annuler un effet déjà effectué.
   La clé ne va jamais dans le navigateur. Messages et résultats d’outils partent
   vers Clover. Ne saisir que des données fictives. Sans clé Clover serveur,
   le choix est désactivé et toute requête live forcée échoue sans fallback simulé.
+  Le mode choisi manuellement est conservé lors des rafraîchissements du carnet.
+  Les appels Responses envoient explicitement `store: false` et rejouent l’historique
+  complet, sans `item_reference` dépendant d’un stockage serveur Clover.
 
 Conserver les secrets durables dans 1Password ; `.env.local` n’est qu’une copie
 runtime ignorée par Git. Le smoke ne crée ni ne copie aucun secret.

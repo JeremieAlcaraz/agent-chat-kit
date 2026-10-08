@@ -3,7 +3,7 @@ import { defineChatAction, executeChatAction, toChatTool, ChatActionError, type 
 import { createAiSdkUIMessageResponse } from "@jeremie/chat-ai-sdk";
 import { ChatAuthorizationError, defineChatAdapter, defineChatRuntime } from "@jeremie/chat-core";
 import { createChatHttpHandler } from "@jeremie/chat-http";
-import type { LanguageModel, UIMessage } from "ai";
+import { defaultSettingsMiddleware, wrapLanguageModel, type LanguageModel, type UIMessage } from "ai";
 import { z } from "zod";
 import { createRelationsSimulatedModel } from "./relations-simulated-model.ts";
 
@@ -145,13 +145,21 @@ export function createRelationsSmoke(options: { liveModel?: LanguageModel } = {}
 }
 
 /** Clover's private Responses API, not the public OpenAI service. No OpenAI-key fallback. */
-export function createRelationsLiveModel(apiKey: string | undefined) {
+export function createRelationsLiveModel(apiKey: string | undefined, fetch?: typeof globalThis.fetch) {
   if (!apiKey?.trim()) return undefined;
-  return createOpenAI({
-    name: "clover",
-    baseURL: "https://host.tailnet.example/v1",
-    apiKey: apiKey.trim(),
-  }).responses("gpt-6-luna");
+  return wrapLanguageModel({
+    model: createOpenAI({
+      name: "clover",
+      baseURL: "https://host.tailnet.example/v1",
+      apiKey: apiKey.trim(),
+      fetch,
+    }).responses("gpt-6-luna"),
+    // The protocol adapter uses the openai options namespace even with name=clover.
+    // Replay full history: Clover does not persist the referenced response items.
+    middleware: defaultSettingsMiddleware({
+      settings: { providerOptions: { openai: { store: false } } },
+    }),
+  });
 }
 
 // Shared by the Astro routes; never imported into browser code.
