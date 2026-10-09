@@ -43,6 +43,85 @@ export class ChatActionError extends ChatCoreError {
 // @public (undocumented)
 export type ChatActionErrorCode = "invalid_input" | "invalid_output" | "execution_failed" | "cancelled";
 
+// @public (undocumented)
+export type ChatApprovalController<Actor, Resource, Context> = {
+    propose: (input: unknown, context: ChatActionContext<Actor, Resource, Context>) => Promise<ChatProposal>;
+    edit: (id: string, version: number, input: unknown, context: ChatActionContext<Actor, Resource, Context>) => Promise<ChatProposal>;
+    reject: (id: string, version: number, context: ChatActionContext<Actor, Resource, Context>) => Promise<ChatProposal>;
+    confirm: (id: string, version: number, context: ChatActionContext<Actor, Resource, Context>) => Promise<ChatProposal>;
+};
+
+// @public (undocumented)
+export type ChatApprovalControllerOptions<Input, Output, Actor, Resource, Context> = {
+    action: ChatAction<Input, Output, Actor, Resource, Context>;
+    store: ChatProposalStore;
+    scope: (context: ChatActionContext<Actor, Resource, Context>) => ChatProposalScope;
+    authorizeHuman: (context: ChatActionContext<Actor, Resource, Context>) => MaybePromise<boolean>;
+    review: (input: Input, context: ChatActionContext<Actor, Resource, Context>) => MaybePromise<ChatProposalReview>;
+    ttlMs?: number;
+    clock?: () => number;
+};
+
+// @public (undocumented)
+export class ChatApprovalError extends Error {
+    constructor(code: ChatApprovalErrorCode);
+    // (undocumented)
+    readonly code: ChatApprovalErrorCode;
+}
+
+// @public (undocumented)
+export type ChatApprovalErrorCode = "not_found" | "forbidden" | "conflict" | "expired" | "stale" | "invalid_proposal" | "unavailable" | "uncertain";
+
+// @public (undocumented)
+export type ChatProposal = {
+    id: string;
+    version: number;
+    scope: ChatProposalScope;
+    actionId: string;
+    actionVersion: number;
+    input: unknown;
+    review: ChatProposalReview;
+    status: ChatProposalStatus;
+    expiresAt: number;
+    output?: unknown;
+};
+
+// @public (undocumented)
+export type ChatProposalReview = {
+    revision: string;
+    before: unknown;
+    after: unknown;
+};
+
+// @public
+export type ChatProposalScope = {
+    actorId: string;
+    resourceId: string;
+    conversationId: string;
+};
+
+// @public (undocumented)
+export type ChatProposalStatus = "proposed" | "rejected" | "expired" | "stale" | "applying" | "applied" | "uncertain";
+
+// @public
+export type ChatProposalStore = {
+    create: (proposal: ChatProposal) => MaybePromise<void>;
+    get: (id: string) => MaybePromise<ChatProposal | undefined>;
+    list: (scope: ChatProposalScope) => MaybePromise<ChatProposal[]>;
+    compareAndSwap: (id: string, expected: {
+        version: number;
+        status: ChatProposalStatus;
+    }, next: ChatProposal) => MaybePromise<boolean>;
+};
+
+// @public
+export function createChatApprovalController<Input, Output, Actor, Resource, Context>(options: ChatApprovalControllerOptions<Input, Output, Actor, Resource, Context>): ChatApprovalController<Actor, Resource, Context>;
+
+// @public
+export function createMemoryChatProposalStore(options?: {
+    maxRecords?: number;
+}): ChatProposalStore;
+
 // @public
 export function defineChatAction<Input, Output, Actor, Resource, Context>(action: ChatAction<Input, Output, Actor, Resource, Context>): ChatAction<Input, Output, Actor, Resource, Context>;
 

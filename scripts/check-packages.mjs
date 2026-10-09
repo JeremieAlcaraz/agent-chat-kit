@@ -80,6 +80,9 @@ const expectedEntries = {
     "package/package.json",
   ],
   "@jeremie/chat-actions": [
+    "package/dist/approvals.d.ts",
+    "package/dist/approvals.js",
+    "package/dist/approvals.js.map",
     "package/LICENSE",
     "package/README.md",
     "package/dist/chat-tools.d.ts",

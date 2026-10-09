@@ -6,12 +6,12 @@ function checkCancellation(signal?: AbortSignal) {
   if (signal?.aborted) throw new ChatActionError("cancelled");
 }
 
-/** Validate → authorize → execute → validate result. No retries or persistence. */
-export async function executeChatAction<Input, Output, Actor, Resource, Context>(
+/** Internal shared preparation: validation and canonical authorization, no effect. */
+export async function prepareChatAction<Input, Output, Actor, Resource, Context>(
   action: ChatAction<Input, Output, Actor, Resource, Context>,
   input: unknown,
   context: ChatActionContext<Actor, Resource, Context>,
-): Promise<Output> {
+): Promise<Input> {
   checkCancellation(context.abortSignal);
   let parsed: Input;
   try {
@@ -35,6 +35,26 @@ export async function executeChatAction<Input, Output, Actor, Resource, Context>
   // Fail closed even if an untyped JavaScript caller returns a truthy value.
   if (authorized !== true) throw new ChatAuthorizationError("The action is not authorized.");
 
+  return parsed;
+}
+
+/** Validate → authorize → execute → validate result. No retries or persistence. */
+export async function executeChatAction<Input, Output, Actor, Resource, Context>(
+  action: ChatAction<Input, Output, Actor, Resource, Context>,
+  input: unknown,
+  context: ChatActionContext<Actor, Resource, Context>,
+): Promise<Output> {
+  const parsed = await prepareChatAction(action, input, context);
+  return executePreparedChatAction(action, parsed, context);
+}
+
+/** Internal: callers must have just validated and authorized the exact input. */
+export async function executePreparedChatAction<Input, Output, Actor, Resource, Context>(
+  action: ChatAction<Input, Output, Actor, Resource, Context>,
+  parsed: Input,
+  context: ChatActionContext<Actor, Resource, Context>,
+): Promise<Output> {
+  checkCancellation(context.abortSignal);
   let output: Output;
   try {
     output = await action.execute(parsed, context);

@@ -4,6 +4,9 @@ import {
   executeChatAction,
   toChatTool,
   ChatActionError,
+  ChatApprovalError,
+  createChatApprovalController,
+  createMemoryChatProposalStore,
   type ChatActionContext,
 } from "@jeremie/chat-actions";
 import {
@@ -39,7 +42,7 @@ import { z } from "zod";
 
 type Actor = { id: string };
 type Resource = { projectId: string };
-type Context = { projectName: string };
+type Context = { projectName: string; human?: boolean };
 
 const portableExecutor: ChatExecutor<
   ChatExecutionRequest<Actor, Resource, { readonly text: string }>
@@ -130,7 +133,8 @@ const rememberNote = defineChatAction({
   inputSchema: z.object({ text: z.string().trim().min(1) }),
   outputSchema: z.object({ count: z.number() }),
   authorize: (_input, context: ActionContext) => context.actor.id === "consumer-user",
-  execute({ text }) {
+  execute({ text }, context) {
+    if (context.metadata.expectedRevision !== undefined) assert.equal(context.metadata.expectedRevision, String(fakeNotes.length));
     fakeNotes.push(text);
     return { count: fakeNotes.length };
   },
@@ -153,6 +157,24 @@ await assert.rejects(executeChatAction(rememberNote, { text: "forbidden" }, {
   ...trustedActionContext, actor: { id: "other-user" },
 }));
 assert.equal(fakeNotes.length, 2);
+
+// Optional reviewed controller: JSON input, owned scope, human-only callback, no provider.
+const proposalController = createChatApprovalController({
+  action: rememberNote, store: createMemoryChatProposalStore(),
+  scope: ctx => ({ actorId: ctx.actor.id, resourceId: ctx.resource.projectId, conversationId: "consumer-fixture" }),
+  authorizeHuman: ctx => ctx.context.human === true,
+  review: input => ({ revision: String(fakeNotes.length), before: [...fakeNotes], after: [...fakeNotes, input.text] }),
+});
+const draft = await proposalController.propose({ text: " draft " }, trustedActionContext);
+assert.equal(fakeNotes.length, 2);
+await assert.rejects(proposalController.confirm(draft.id, draft.version, trustedActionContext),
+  (error: unknown) => error instanceof ChatApprovalError && error.code === "forbidden");
+const humanContext: ActionContext = { ...trustedActionContext, context: { ...trustedActionContext.context, human: true } };
+const edited = await proposalController.edit(draft.id, draft.version, { text: " reviewed " }, humanContext);
+await assert.rejects(proposalController.confirm(draft.id, draft.version, humanContext));
+assert.equal((await proposalController.confirm(edited.id, edited.version, humanContext)).status, "applied");
+assert.equal((await proposalController.confirm(edited.id, edited.version, humanContext)).status, "applied");
+assert.deepEqual(fakeNotes, ["direct", "tool", "reviewed"]);
 
 const tools = {
   rememberDecision: {

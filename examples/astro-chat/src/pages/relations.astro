@@ -6,20 +6,20 @@
         <a href="/">← Exemple Astro existant</a>
         <p class="eyebrow">AI Chat SDK · Smoke #37</p>
         <h1>Un carnet. Deux façons d’agir.</h1>
-        <p>Ajoute ou retire un contact par formulaire ou par chat : même validation, même action, même état serveur.</p>
+        <p>Ajoute, modifie ou retire un contact par formulaire ou par chat : même validation, même action, même état serveur.</p>
       </header>
-      <aside class="warning"><strong>Données fictives uniquement.</strong> Carnet jetable en mémoire, réinitialisé au redémarrage. Aucune connexion à MimiRelation. Les suppressions sont directes dans ce smoke ; les approbations de production ne sont pas implémentées.</aside>
+      <aside class="warning"><strong>Données fictives uniquement.</strong> Carnet jetable en mémoire, réinitialisé au redémarrage. Aucune connexion à MimiRelation. Le chat propose ; tu édites, confirmes ou rejettes. Les formulaires et boutons sont des actions humaines directes. Propositions en mémoire uniquement : aucune garantie après redémarrage.</aside>
       <div class="columns">
         <section class="panel" aria-labelledby="contacts-title">
           <div class="section-heading"><h2 id="contacts-title">Contacts <span id="count">…</span></h2><button id="reset" class="quiet" type="button">Réinitialiser</button></div>
           <p id="data-status" role="status">Chargement du carnet…</p>
           <ul id="contacts" aria-label="Carnet de contacts fictifs"></ul>
           <form id="contact-form">
-            <h3>Ajouter par formulaire</h3>
+            <h3 id="form-title">Ajouter par formulaire</h3>
             <label for="person-name">Nom fictif</label><input id="person-name" name="name" required maxlength="120" placeholder="Camille Martin" />
             <label for="person-email">Email fictif, facultatif</label><input id="person-email" name="email" type="email" placeholder="camille@example.test" />
             <label for="person-note">Note, facultative</label><textarea id="person-note" name="note" maxlength="500" rows="2" placeholder="Rencontrée à une formation." />
-            <button id="add" type="submit">Ajouter le contact</button>
+            <button id="add" type="submit">Ajouter le contact</button><button id="cancel-edit" type="button" class="quiet" hidden>Annuler l’édition</button>
           </form>
         </section>
         <section class="panel chat" aria-labelledby="chat-title">
@@ -33,6 +33,7 @@
             <button type="button" data-prompt="Supprime Camille Martin">Retirer Camille</button>
           </div>
           <div id="messages" aria-label="Conversation" aria-live="polite"></div>
+          <section id="proposals-section" aria-labelledby="proposals-title"><h3 id="proposals-title">Propositions à vérifier</h3><p class="muted">Aucune écriture du chat avant ta confirmation. Enregistrer une édition change la version, pas les contacts.</p><div id="proposals" aria-live="polite"></div></section>
           <form id="chat-form">
             <label for="prompt">Message</label><textarea id="prompt" rows="2" maxlength="2000" required placeholder="Ajoute Camille Martin" />
             <div class="composer-buttons"><button id="send" type="submit">Envoyer</button><button id="stop" type="button" class="quiet" disabled>Arrêter</button></div>
@@ -40,11 +41,12 @@
           </form>
         </section>
       </div>
-      <footer>Le formulaire appelle executeChatAction ; le chat appelle toChatTool sur la même définition. Pas de couche repository, pas de base, pas de nouveau framework.</footer>
+      <footer>Le formulaire exécute l’action partagée ; le chat prépare une proposition sur la même définition. La confirmation serveur ne rappelle pas le modèle. Pas de couche repository, pas de base, pas de nouveau framework.</footer>
     </main>
     <script>
       import { ObservableChat, createPortableChatTransport, type ObservableChatSnapshot } from "@jeremie/chat-client";
       import type { UIMessage } from "ai";
+      import type { ChatProposal } from "@jeremie/chat-actions";
       type Contact = { id: string; name: string; email: string; note: string };
       const get = <T extends HTMLElement>(selector: string) => {
         const element = document.querySelector(selector);
@@ -59,6 +61,11 @@
       const mode = get<HTMLSelectElement>("#mode");
       const prompt = get<HTMLTextAreaElement>("#prompt");
       const headers = { "x-relations-smoke": "1" };
+      const proposalList = get("#proposals");
+      let conversationId = "";
+      let confirmationToken = "";
+      let sessionReady = false;
+      let editing: Contact | undefined;
       let modeInitialized = false;
       let changing = false;
       let streaming = false;
@@ -66,19 +73,34 @@
       let chat: ObservableChat;
 
       function controls() {
-        const busy = !modeInitialized || changing || streaming;
+        const busy = !modeInitialized || !sessionReady || changing || streaming;
         get<HTMLButtonElement>("#add").disabled = busy;
+        get<HTMLButtonElement>("#cancel-edit").disabled = busy;
         get<HTMLButtonElement>("#reset").disabled = busy;
         get<HTMLButtonElement>("#send").disabled = busy;
         get<HTMLButtonElement>("#stop").disabled = !streaming;
         get<HTMLButtonElement>("#new-chat").disabled = busy;
         mode.disabled = busy;
         for (const button of list.querySelectorAll("button")) button.disabled = busy;
+        for (const button of proposalList.querySelectorAll("button")) button.disabled = busy;
+        for (const input of proposalList.querySelectorAll("textarea")) input.disabled = busy;
       }
       function updateModeNotice() {
         get("#mode-notice").textContent = mode.value === "live"
           ? "Mode réel : messages et résultats d’outils sont envoyés à l’API maison Clover, modèle GPT-6 Luna. Ne saisis que des données fictives."
-          : "Mode simulé : commandes limitées, aucune clé, aucun coût. Les mêmes actions serveur sont exécutées.";
+          : "Mode simulé : commandes limitées, aucune clé, aucun coût. Les mêmes propositions serveur sont préparées, sans écrire dans le carnet.";
+      }
+      function editContact(contact?: Contact) {
+        editing = contact ? { ...contact } : undefined;
+        form.reset();
+        if (contact) {
+          get<HTMLInputElement>("#person-name").value = contact.name;
+          get<HTMLInputElement>("#person-email").value = contact.email;
+          get<HTMLTextAreaElement>("#person-note").value = contact.note;
+        }
+        get("#form-title").textContent = contact ? `Modifier ${contact.name}` : "Ajouter par formulaire";
+        get("#add").textContent = contact ? "Enregistrer les modifications" : "Ajouter le contact";
+        get<HTMLButtonElement>("#cancel-edit").hidden = !contact;
       }
       function renderContacts(contacts: Contact[]) {
         get("#count").textContent = String(contacts.length);
@@ -92,17 +114,22 @@
           const remove = document.createElement("button"); remove.type = "button"; remove.className = "quiet";
           remove.textContent = "Retirer"; remove.setAttribute("aria-label", `Retirer ${contact.name}`);
           remove.addEventListener("click", () => void runAction("remove", { id: contact.id }));
-          row.append(info, remove); list.append(row);
+          const edit = document.createElement("button"); edit.type = "button"; edit.className = "quiet";
+          edit.textContent = "Modifier"; edit.setAttribute("aria-label", `Modifier ${contact.name}`);
+          edit.addEventListener("click", () => editContact(contact));
+          const buttons = document.createElement("div"); buttons.className = "contact-actions"; buttons.append(edit, remove);
+          row.append(info, buttons); list.append(row);
         }
         if (!contacts.length) { const row = document.createElement("li"); row.textContent = "Le carnet fictif est vide."; list.append(row); }
         controls();
       }
       async function refresh() {
         try {
-          const response = await fetch("/api/relations", { headers });
+          const response = await fetch("/api/relations", { headers: { ...headers, ...(conversationId ? { "x-relations-conversation": conversationId } : {}) } });
           if (!response.ok) throw new Error("Le carnet est indisponible.");
           const data = await response.json();
           renderContacts(data.contacts);
+          renderProposals(data.proposals ?? []);
           const live = get<HTMLOptionElement>("#live-option");
           live.disabled = !data.liveReady; live.textContent = data.liveReady ? "Clover · GPT-6 Luna — API maison" : "Clover · GPT-6 Luna — configure CLOVER_API_KEY puis relance";
           if (!modeInitialized) {
@@ -114,17 +141,66 @@
           if (dataStatus.textContent === "Chargement du carnet…") dataStatus.textContent = "Carnet fictif prêt.";
         } catch { dataStatus.textContent = "Carnet indisponible. Relance le serveur puis recharge la page."; }
       }
-      async function runAction(action: "add" | "remove" | "reset", input: unknown) {
-        if (!modeInitialized || changing || streaming) return false;
+      function renderProposals(proposals: ChatProposal[]) {
+        proposalList.replaceChildren();
+        if (!proposals.length) { const empty = document.createElement("p"); empty.textContent = "Aucune proposition dans cette conversation."; proposalList.append(empty); }
+        for (const proposal of proposals.slice().reverse()) {
+          const article = document.createElement("article"); article.className = "proposal";
+          const label = document.createElement("strong");
+          const names: Record<string, string> = { addContact: "Créer un contact", updateContact: "Modifier un contact", removeContact: "Retirer un contact" };
+          const states: Record<string, string> = { proposed: "À confirmer", applied: "Exécutée", rejected: "Rejetée", expired: "Expirée", stale: "Périmée", applying: "En cours — ne pas rejouer", uncertain: "Effet incertain — vérifier le carnet" };
+          label.textContent = `${states[proposal.status]} · ${names[proposal.actionId] ?? proposal.actionId} · version ${proposal.version}`;
+          article.append(label);
+          const preview = document.createElement("pre"); preview.textContent = `Avant : ${JSON.stringify(proposal.review.before, null, 2)}\nAprès : ${JSON.stringify(proposal.review.after, null, 2)}`; article.append(preview);
+          if (proposal.status === "proposed") {
+            const expiry = document.createElement("p"); expiry.textContent = `Expire à ${new Date(proposal.expiresAt).toLocaleTimeString("fr")}. Champs absents du patch = conservés.`; article.append(expiry);
+            const editorLabel = document.createElement("label"); editorLabel.textContent = "Arguments à vérifier / éditer (JSON)";
+            const editor = document.createElement("textarea"); editor.rows = 5; editor.value = JSON.stringify(proposal.input, null, 2); editor.setAttribute("aria-label", `Éditer ${proposal.actionId} version ${proposal.version}`); editorLabel.append(editor); article.append(editorLabel);
+            const buttons = document.createElement("div"); buttons.className = "proposal-buttons";
+            for (const [op, text] of [["edit", "Enregistrer l’édition"], ["confirm", "Confirmer cette version"], ["reject", "Rejeter"]] as const) {
+              const button = document.createElement("button"); button.type = "button"; button.textContent = text;
+              if (op !== "confirm") button.className = "quiet";
+              button.addEventListener("click", () => {
+                if (op === "confirm" && editor.value !== JSON.stringify(proposal.input, null, 2)) { dataStatus.textContent = "Enregistre d’abord l’édition, puis vérifie et confirme la nouvelle version."; return; }
+                let input: unknown;
+                if (op === "edit") { try { input = JSON.parse(editor.value); } catch { dataStatus.textContent = "JSON invalide ; rien n’a été exécuté."; return; } }
+                void runApproval(op, proposal, input);
+              }); buttons.append(button);
+            }
+            article.append(buttons);
+          }
+          if (proposal.output !== undefined) { const result = document.createElement("pre"); result.textContent = `Résultat réel : ${JSON.stringify(proposal.output, null, 2)}`; article.append(result); }
+          proposalList.append(article);
+        }
+        controls();
+      }
+      async function runApproval(op: "confirm" | "edit" | "reject", proposal: ChatProposal, input?: unknown) {
+        if (!sessionReady || changing || streaming) return;
         changing = true; controls();
         try {
-          const response = await fetch("/api/relations/action", { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify({ action, input }) });
+          const response = await fetch("/api/relations/approval", { method: "POST", headers: { ...headers, "content-type": "application/json", "x-relations-human": confirmationToken },
+            body: JSON.stringify({ op, id: proposal.id, version: proposal.version, conversationId, ...(op === "edit" ? { input } : {}) }) });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error?.message ?? "Proposition refusée.");
+          renderContacts(data.contacts); renderProposals(data.proposals);
+          dataStatus.textContent = data.proposal.status === "applied" ? "Confirmation exécutée une fois ; vérifie le résultat réel dans la carte."
+            : data.proposal.status === "uncertain" || data.proposal.status === "applying" ? "Effet incertain/en cours : ne pas rejouer ; vérifier le carnet."
+            : op === "edit" ? "Nouvelle version enregistrée. Rien exécuté ; vérifie puis confirme." : "Proposition rejetée ; aucun contact modifié.";
+        } catch (error) { dataStatus.textContent = error instanceof Error ? error.message : "Proposition refusée."; await refresh(); }
+        finally { changing = false; controls(); }
+      }
+      async function runAction(action: "add" | "update" | "remove" | "reset", input: unknown) {
+        if (!modeInitialized || !sessionReady || changing || streaming) return false;
+        changing = true; controls();
+        try {
+          const response = await fetch("/api/relations/action", { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify({ action, input, conversationId }) });
           const data = await response.json();
           if (!response.ok) throw new Error(data.error?.message ?? "Action impossible.");
           renderContacts(data.contacts);
           dataStatus.textContent = action === "add" ? (data.result.created ? "Contact ajouté par formulaire." : "Ce nom existe déjà, pas de doublon.")
+            : action === "update" ? (data.result.updated ? "Contact modifié par formulaire." : data.result.reason === "duplicate_name" ? "Nom déjà utilisé ; aucune modification." : "Contact introuvable ; aucune modification.")
             : action === "remove" ? (data.result.removed ? "Contact retiré par bouton." : "Contact déjà absent.") : "Carnet réinitialisé, conversation remise à zéro.";
-          return true;
+          return action === "update" ? data.result.updated : true;
         } catch (error) { dataStatus.textContent = error instanceof Error ? error.message : "Action impossible."; return false; }
         finally { changing = false; controls(); }
       }
@@ -151,27 +227,42 @@
         previousStatus = status;
         messages.scrollTop = messages.scrollHeight;
       }
-      function startChat() {
-        previousStatus = "ready";
-        chat = new ObservableChat({ transport: createPortableChatTransport({ api: "/api/relations/chat", resource: () => ({ workspaceId: "relations-smoke", mode: mode.value }), headers }), onChange: renderChat });
+      async function startChat() {
+        sessionReady = false; controls();
+        try {
+          const response = await fetch("/api/relations/action", { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify({ action: "startChat", input: {} }) });
+          if (!response.ok) throw new Error("Conversation indisponible.");
+          const session = await response.json(); conversationId = session.conversationId; confirmationToken = session.confirmationToken;
+          previousStatus = "ready";
+          chat = new ObservableChat({ transport: createPortableChatTransport({ api: "/api/relations/chat", resource: () => ({ workspaceId: "relations-smoke", mode: mode.value, conversationId }), headers }), onChange: renderChat });
+          sessionReady = true; await refresh();
+        } catch { chatStatus.textContent = "Conversation indisponible. Recharge la page après relance du serveur."; }
+        finally { controls(); }
       }
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
         const data = new FormData(form);
-        if (await runAction("add", { name: String(data.get("name") ?? ""), email: String(data.get("email") ?? ""), note: String(data.get("note") ?? "") })) form.reset();
+        const fields = { name: String(data.get("name") ?? ""), email: String(data.get("email") ?? ""), note: String(data.get("note") ?? "") };
+        if (editing) {
+          const patch: Partial<Pick<Contact, "name" | "email" | "note">> = {};
+          for (const key of ["name", "email", "note"] as const) if (fields[key] !== editing[key]) patch[key] = fields[key];
+          if (!Object.keys(patch).length) { dataStatus.textContent = "Aucun champ modifié."; return; }
+          if (await runAction("update", { id: editing.id, patch })) editContact();
+        } else if (await runAction("add", fields)) form.reset();
       });
       get<HTMLFormElement>("#chat-form").addEventListener("submit", async (event) => {
         event.preventDefault();
-        const text = prompt.value.trim(); if (!text || !modeInitialized || changing || streaming) return;
+        const text = prompt.value.trim(); if (!text || !modeInitialized || !sessionReady || changing || streaming) return;
         chat.clearError(); prompt.value = "";
         try { await chat.sendMessage({ text }); } catch { chatStatus.textContent = "Envoi impossible. Vérifie le serveur."; }
       });
+      get("#cancel-edit").addEventListener("click", () => editContact());
       get("#stop").addEventListener("click", () => void chat.stop());
       get("#new-chat").addEventListener("click", startChat);
-      get("#reset").addEventListener("click", async () => { if (await runAction("reset", {})) { form.reset(); prompt.value = ""; startChat(); } });
+      get("#reset").addEventListener("click", async () => { if (await runAction("reset", {})) { editContact(); prompt.value = ""; startChat(); } });
       mode.addEventListener("change", () => { startChat(); updateModeNotice(); });
       for (const button of document.querySelectorAll<HTMLButtonElement>("[data-prompt]")) button.addEventListener("click", () => { prompt.value = button.dataset.prompt ?? ""; prompt.focus(); });
-      startChat(); controls(); void refresh();
+      controls(); void startChat();
     </script>
   </body>
 </html>
@@ -189,10 +280,14 @@
   :global(input), :global(textarea), select { width: 100%; border: 1px solid #cbd8cd; border-radius: 8px; padding: 10px; font: inherit; color: #18352b; background: #fff; }
   label { display: block; font-size: .85rem; margin: 14px 0 6px; } #contact-form button { margin-top: 14px; } form h3 { margin: 22px 0 4px; }
   #contacts { padding: 0; list-style: none; max-height: 320px; overflow: auto; } :global(#contacts li) { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 16px 0; border-bottom: 1px solid #edf1e9; }
+  :global(.contact-actions) { display: flex; flex-direction: column; gap: 8px; }
   :global(#contacts p) { font-size: .8rem; color: #5c7065; margin: 5px 0; overflow-wrap: anywhere; } :global(#contacts strong) { overflow-wrap: anywhere; }
   .muted, #data-status, #chat-status { color: #657d70; font-size: .8rem; line-height: 1.5; } .suggestions { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
   #messages { height: 310px; overflow-y: auto; padding: 5px 0; } :global(#messages article) { background: #f0f4ec; border-radius: 10px; padding: 12px 14px; margin: 8px 0; overflow-wrap: anywhere; }
   :global(#messages article.user) { background: #225a45; color: white; margin-left: 30px; } :global(#messages p) { margin: 6px 0; white-space: pre-wrap; } :global(#messages strong) { font-size: .75rem; }
   :global(details) { margin-top: 8px; font-size: .8rem; } :global(pre) { white-space: pre-wrap; font-size: .7rem; } .composer-buttons { display: flex; gap: 10px; margin-top: 10px; }
+  :global(.proposal) { border: 1px solid #dce5da; border-left: 4px solid #c99a40; padding: 14px; border-radius: 10px; margin: 12px 0; background: #fffaf0; }
+  :global(.proposal-buttons) { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  #proposals { max-height: 580px; overflow-y: auto; }
   footer { margin-top: 22px; font-size: .8rem; } @media (max-width: 760px) { .columns { grid-template-columns: 1fr; } .panel { padding: 18px; } }
 </style>

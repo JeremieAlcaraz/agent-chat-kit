@@ -22,7 +22,8 @@ Open <http://localhost:3203>. The browser uses AI SDK's framework-neutral chat r
 ## Smoke relationnel interactif
 
 Le même exemple possède maintenant `/relations` : formulaire et chatbot partagent
-les actions de `@jeremie/chat-actions` pour ajouter et retirer des contacts.
+les actions de `@jeremie/chat-actions` pour ajouter, modifier et retirer des contacts.
+Le chat prépare des propositions éditables ; seule la confirmation humaine les exécute.
 Aucun nouveau framework ou workspace, aucune connexion à MimiRelation.
 
 Depuis la racine du dépôt :
@@ -39,20 +40,29 @@ commande n’ouvre pas le navigateur. Arrêter la commande avec Ctrl+C.
 1. Ajouter `Morgan Test` par formulaire, avec `morgan@example.test` si souhaité.
 2. Dans le chat : `Liste les contacts` → Morgan apparaît.
 3. `Ajoute Camille Martin, email camille@example.test, note : Formation à Lyon`.
-4. Observer le contact ajouté dans la colonne de gauche et le résultat de l’outil.
-5. `Supprime Camille Martin` → recherche canonique puis suppression du contact.
-6. Retirer Morgan avec son bouton, puis demander la liste au chat.
-7. Cliquer **Réinitialiser** : seuls Alex/Jade Démo restent, avec une nouvelle
+4. Observer la proposition : Camille n’est **pas encore** dans le carnet. Éditer
+   les arguments JSON si souhaité, cliquer **Enregistrer l’édition**, vérifier le
+   nouveau avant/après puis **Confirmer cette version**. Camille apparaît une fois.
+5. `Modifie Camille Martin, email: camille2@example.test` → proposition, champs
+   absents conservés. Confirmer, ou rejeter et constater l’absence de modification.
+6. `Supprime Camille Martin` → recherche canonique puis proposition de retrait,
+   sans suppression avant confirmation.
+7. Modifier Morgan avec son bouton/formulaire : action humaine directe, même validation.
+8. Retirer Morgan avec son bouton, puis demander la liste au chat.
+9. Cliquer **Réinitialiser** : seuls Alex/Jade Démo restent, avec une nouvelle
    conversation et des champs de formulaire vides.
 
 Les boutons Lister/Ajouter Camille/Retirer Camille **préremplissent** le message ;
-cliquer Envoyer pour exécuter. Les boutons Nouveau chat et Arrêter sont également
+cliquer Envoyer pour lister ou préparer une proposition. Les boutons Nouveau chat et Arrêter sont également
 utilisables. Une annulation ne peut pas annuler un effet déjà effectué.
 
 ### Deux modes clairement séparés
 
 - **Simulé**, disponible et sélectionné par défaut seulement sans clé Clover : aucune clé/coût. Commandes limitées à `Liste…`,
-  `Ajoute <nom>[, email …][, note : …]`, `Supprime <nom exact>` (ou Retire/Enlève).
+  `Ajoute <nom>[, email …][, note : …]`, `Supprime <nom exact>` (ou Retire/Enlève),
+  `Modifie <nom exact>, email: adresse[, note: texte][, nom: nouveau nom]`.
+  Valeur vide (`note: ""`, `email: ""`) = effacement explicite. Les séparateurs
+  virgule/point-virgule délimitent les champs de cette grammaire finie.
   C’est un modèle factice déterministe qui traverse le vrai transport SSE et les
   mêmes tools/actions serveur ; ce n’est pas une IA capable de langage libre.
 - **Clover · GPT-6 Luna**, sélectionné par défaut quand la clé serveur est configurée : API maison
@@ -79,9 +89,20 @@ noms identiques sans distinction de casse signalés comme déjà présents. Ce n
 pas une règle de déduplication de production. Reset renouvelle les IDs pour ne
 pas réutiliser une cible ancienne. Nouveau chat ne modifie pas les contacts.
 
-Les mutations sont directes **uniquement sur ces fixtures jetables**. Aucune
-approbation durable, idempotence générale, garantie d’annulation/rollback ou
-sécurité multi-utilisateur n’est démontrée ici (#34). Le garde-fou loopback,
+Les formulaires/boutons sont des actions humaines directes **uniquement sur les
+fixtures**. Le chat n’a que listContacts/proposeAddContact/proposeUpdateContact/
+proposeRemoveContact, jamais les mutateurs directs ni confirm/reset. Les cartes
+viennent du store serveur, pas d’une affirmation du modèle. Chaque conversation
+reçoit une capacité de confirmation hors contexte/outils du modèle. La route
+humaine vérifie capacité, conversation, version, autorisation et révision ; édition
+invalide l’ancienne version. Confirmation ne rappelle pas le LLM.
+
+Store de propositions **mémoire**, borné : garanties de CAS/double-clic dans le
+processus seulement. TTL cinq minutes ; toute modification du carnet rend les
+anciennes révisions périmées (choix conservateur de la démo). Après un effet
+possible, applying/uncertain ne sont pas rejoués ; vérifier le carnet. Aucune
+durabilité après HMR/restart, exactement-une-fois générale, annulation/rollback ou
+sécurité multi-utilisateur n’est démontrée. Le garde-fou loopback,
 Origin et en-tête custom réduit les accès navigateur accidentels ; il ne remplace
 pas une authentification de production. Ne pas publier ce serveur via Tailscale,
 Funnel, tunnel ou un host public.
@@ -95,14 +116,14 @@ just smoke-relations-test
 Tests domaine/endpoints et streaming de bout en bout avec fournisseur factice,
 sans appel IA facturé. L’exemple projet d’origine reste testé et accessible sur `/`.
 
-- `src/chat/relations.ts` : état en mémoire, trois actions exposées au chat,
-  reset UI et endpoints explicites. Aucune nouvelle couche SDK.
+- `src/chat/relations.ts` : actions métier, wrappers de proposition, capacité
+  humaine par conversation et store mémoire ; frontières/routes explicites.
 - `src/chat/relations-simulated-model.ts` : commandes déterministes du mode simulé.
 - `src/pages/relations.astro` : UI vanilla, actualisation de la liste après actions.
-- `src/pages/api/relations/` : trois délégations Astro.
+- `src/pages/api/relations/` : délégations Astro état/action/chat/approval.
 - `test/relations.test.ts` : tests isolés de ce smoke.
 
-Issue de suivi : [#37](https://host.tailnet.example/jeremiealcaraz/ai-chat-sdk/issues/37).
+Suivi : #39 pour updateContact et #34 pour propositions, après [#37](https://host.tailnet.example/jeremiealcaraz/ai-chat-sdk/issues/37).
 Ce smoke Astro ne termine pas l’exemple Astro/Svelte plus large prévu en #36.
 
 ## Integration comparison
