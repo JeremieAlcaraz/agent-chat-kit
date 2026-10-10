@@ -8,6 +8,15 @@ import type { StandardJSONSchemaV1 } from '@standard-schema/spec';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 
 // @public (undocumented)
+export function assertChatTurn(actual: ChatTurnBinding, expected: ChatTurnBinding): void;
+
+// @public (undocumented)
+export function bindChatTurn(serverScope: {
+    actorId: string;
+    resourceId: string;
+}, screen: ChatScreenSnapshot): ChatTurnBinding;
+
+// @public (undocumented)
 export type ChatActivityEvent = {
     type: "activity";
     activityId: string;
@@ -113,6 +122,30 @@ export type ChatPlugin<Actor, Resource, Context, Message> = {
 };
 
 // @public (undocumented)
+export type ChatPresentationEvent = Readonly<{
+    version: 1;
+    binding: ChatTurnBinding;
+} & ({
+    type: "references";
+    references: readonly ChatSourceReference[];
+} | {
+    type: "proposal";
+    proposalId: string;
+    actionId: string;
+    revision: number;
+} | {
+    type: "operation";
+    operationId: string;
+    status: "applying" | "applied" | "rejected" | "conflict" | "uncertain";
+} | {
+    type: "invalidate";
+    keys: readonly string[];
+} | {
+    type: "navigate";
+    destination: string;
+})>;
+
+// @public (undocumented)
 export class ChatResourceNotFoundError extends ChatCoreError {
 }
 
@@ -126,6 +159,31 @@ export type ChatRuntime<Actor, Resource, Context, Message, Tools extends ChatToo
 export type ChatSchema<T> = {
     parse(value: unknown): T;
 };
+
+// @public
+export type ChatScreenSnapshot = Readonly<{
+    version: 1;
+    view: string;
+    selectedIds: readonly string[];
+    filters: Readonly<Record<string, string | number | boolean | null>>;
+    locale: string;
+    timeZone: string;
+    tabId: string;
+    conversationId: string;
+    turnId: string;
+}>;
+
+// @public (undocumented)
+export class ChatScreenValidationError extends Error {
+    constructor();
+}
+
+// @public (undocumented)
+export type ChatSourceReference = Readonly<{
+    id: string;
+    label: string;
+    destination: string;
+}>;
 
 // @public
 export type ChatStreamEvent<ExtensionEvent extends ChatExtensionEvent = never> = PortableChatStreamEvent | ExtensionEvent;
@@ -185,6 +243,15 @@ export type ChatToolUpdateEvent = {
     update?: ChatJsonValue;
 };
 
+// @public
+export type ChatTurnBinding = Readonly<{
+    actorId: string;
+    resourceId: string;
+    tabId: string;
+    conversationId: string;
+    turnId: string;
+}>;
+
 // @public (undocumented)
 export type DeepReadonly<T> = T extends (...args: any[]) => unknown ? T : T extends readonly (infer Item)[] ? readonly DeepReadonly<Item>[] : T extends object ? {
     readonly [Key in keyof T]: DeepReadonly<T[Key]>;
@@ -209,8 +276,14 @@ export class DuplicateChatPluginError extends ChatCoreError {
 // @public
 export function isTerminalChatStreamEvent(event: PortableChatStreamEvent): event is ChatErrorEvent | ChatFinishEvent;
 
+// @public
+export function localChatDestination(value: unknown): string;
+
 // @public (undocumented)
 export type MaybePromise<T> = T | Promise<T>;
+
+// @public (undocumented)
+export function parseChatPresentationEvent(value: unknown, expected: ChatTurnBinding): ChatPresentationEvent;
 
 // @public
 export type PortableChatStreamEvent = ChatTextDeltaEvent | ChatActivityEvent | ChatToolStartEvent | ChatToolUpdateEvent | ChatToolEndEvent | ChatErrorEvent | ChatFinishEvent;
@@ -238,6 +311,9 @@ export type PreparedChatRequest<Actor, Resource, Context, Message, Tools extends
     abortSignal?: AbortSignal;
     metadata: ChatExecutionMetadata;
 };
+
+// @public
+export function snapshotChatScreen(value: unknown, allowedViews: readonly string[]): ChatScreenSnapshot;
 
 // (No @packageDocumentation comment for this package)
 
