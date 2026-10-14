@@ -38,6 +38,10 @@ A breaking change includes:
 
 If a new AI SDK 7 release fails the scheduled runtime matrix, it is not considered supported until the adapter is fixed. After a passing review, `AI_SDK_LATEST_TESTED_VERSION` is advanced to make that version part of the release baseline. The peer range may be narrowed in a patch release when upstream runtime drift cannot be bridged safely.
 
+## Consumer update eligibility
+
+The internal [consumer delivery contract](consumer-delivery.md) evaluates automatic patch eligibility separately from installation or delivery. It requires a complete fixed-group release, exact package versions and integrities, compatible consumer **and candidate** peer ranges, a pinned clean source and externally approved permissions. Pre-1.0 minors, major changes, custom archives and prereleases require explicit review; successful SDK compatibility tests do not authorize consumer deployment.
+
 ## Source maps
 
 The portable HTTP handler defaults to a 1 MiB body, 100 messages, and normalized request IDs. Consumers that need larger histories must opt in explicitly and should pair that change with tenant quotas and edge rate limiting.

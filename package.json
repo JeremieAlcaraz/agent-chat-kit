@@ -10,13 +10,14 @@
     "packages:consumer": "node scripts/check-packages.mjs",
     "packages:api": "node scripts/check-public-api.mjs",
     "release:check": "node scripts/check-release.mjs",
+    "consumers:check": "node scripts/check-consumer-contract.mjs",
     "changeset": "changeset",
     "release:version": "changeset version",
     "release:dry-run": "RELEASE_DRY_RUN=1 node scripts/publish-packages.mjs",
     "release:publish": "node scripts/publish-packages.mjs",
     "dev": "pnpm packages:build && node scripts/dev.mjs",
     "build": "pnpm packages:build && pnpm examples:build && next build",
-    "check": "pnpm packages:build && pnpm packages:api && pnpm release:check && pnpm examples:build && pnpm --filter './packages/**' --if-present check && pnpm --filter './examples/**' --if-present check && tsc --noEmit",
+    "check": "pnpm packages:build && pnpm packages:api && pnpm release:check && pnpm consumers:check && pnpm examples:build && pnpm --filter './packages/**' --if-present check && pnpm --filter './examples/**' --if-present check && tsc --noEmit",
     "test": "pnpm packages:build && pnpm examples:build && pnpm --filter './packages/**' --if-present test && pnpm --filter './examples/**' --if-present test && node --test test/*.test.cjs test/*.test.mjs"
   },
   "dependencies": {

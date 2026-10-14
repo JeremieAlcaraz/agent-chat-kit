@@ -44,6 +44,10 @@ The repository Actions secret `PACKAGE_TOKEN` must contain a least-privilege Git
 
 Gitea does not allow replacing an existing package name/version. The publisher is resumable: it distinguishes a real 404 from registry/auth/network failures, skips versions whose registry integrity matches the generated tarball, rejects mismatches, uploads missing packages under a version-specific staging tag, and moves `latest` only after all seven package versions exist. Version-specific staging tags are retained as an audit trail. Never delete and republish a released version; create a new changeset and version instead.
 
+## Consumer observation and propagation
+
+Publishing packages does not enroll or deploy consumers. The [consumer delivery contract](consumer-delivery.md) separates generated discovery, local enrollment, externally approved Git/delivery actions and private, read-only Atlas snapshots. Only a verified complete fixed-group publication can become an update candidate. Runner connectivity and the private snapshot reader remain unverified until their actual postflight; no collector or propagation job is enabled by this contract.
+
 ## Transport security and migration
 
 The default deployment uses plain HTTP inside a private Tailscale network. The security boundary therefore depends on authenticated Tailscale membership, ACLs, and a non-public Gitea listener. Do not expose this registry URL directly to an untrusted network.

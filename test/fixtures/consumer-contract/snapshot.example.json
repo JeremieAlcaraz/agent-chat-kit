@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "kind": "snapshot",
+  "generatedAt": "2026-10-14T12:00:00Z",
+  "observations": [
+    {
+      "schemaVersion": 1,
+      "kind": "observation",
+      "consumerId": "mimihome",
+      "repository": {
+        "origin": "https://forge.example.test",
+        "repository": "fixture-owner/mimihome"
+      },
+      "collectedAt": "2026-10-14T12:00:00Z",
+      "lastSuccessAt": null,
+      "state": "unavailable",
+      "source": null,
+      "published": null,
+      "frontend": null,
+      "backend": null,
+      "deliveryStatus": "unknown",
+      "technicalCode": "unreachable",
+      "evidence": []
+    },
+    {
+      "schemaVersion": 1,
+      "kind": "observation",
+      "consumerId": "mimijob",
+      "repository": {
+        "origin": "https://forge.example.test",
+        "repository": "fixture-owner/mimijob"
+      },
+      "collectedAt": "2026-10-14T12:00:00Z",
+      "lastSuccessAt": null,
+      "state": "unavailable",
+      "source": null,
+      "published": null,
+      "frontend": null,
+      "backend": null,
+      "deliveryStatus": "unknown",
+      "technicalCode": "unreachable",
+      "evidence": []
+    },
+    {
+      "schemaVersion": 1,
+      "kind": "observation",
+      "consumerId": "mimirelation",
+      "repository": {
+        "origin": "https://forge.example.test",
+        "repository": "fixture-owner/mimirelation"
+      },
+      "collectedAt": "2026-10-14T12:00:00Z",
+      "lastSuccessAt": null,
+      "state": "unavailable",
+      "source": null,
+      "published": null,
+      "frontend": null,
+      "backend": null,
+      "deliveryStatus": "unknown",
+      "technicalCode": "unreachable",
+      "evidence": []
+    },
+    {
+      "schemaVersion": 1,
+      "kind": "observation",
+      "consumerId": "mimibook",
+      "repository": {
+        "origin": "https://forge.example.test",
+        "repository": "fixture-owner/mimibook"
+      },
+      "collectedAt": "2026-10-14T12:00:00Z",
+      "lastSuccessAt": null,
+      "state": "unavailable",
+      "source": null,
+      "published": null,
+      "frontend": null,
+      "backend": null,
+      "deliveryStatus": "unknown",
+      "technicalCode": "unreachable",
+      "evidence": []
+    }
+  ]
+}

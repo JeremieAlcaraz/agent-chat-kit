@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "kind": "consumer",
+  "consumerId": "mimibook",
+  "repository": {
+    "origin": "https://forge.example.test",
+    "repository": "fixture-owner/mimibook"
+  },
+  "projectRoot": "apps/book-pdf-review",
+  "packages": [
+    "@jeremie/chat-core",
+    "@jeremie/chat-ai-sdk",
+    "@jeremie/chat-hono",
+    "@jeremie/chat-client"
+  ],
+  "enrollment": "observe",
+  "source": {
+    "kind": "live-one-way",
+    "canonicalCheckout": "/workspace/mimibook",
+    "mirrorRoot": "/srv/mimibook/repo",
+    "dependenciesRoot": "/var/cache/mimibook",
+    "dataRoot": "/var/lib/mimibook"
+  },
+  "updates": {
+    "policy": "manual",
+    "sdkRange": ">=0.3.1 <0.4.0",
+    "peers": {
+      "node": ">=22.23.1",
+      "ai": ">=7.0.26 <8",
+      "hono": "^4.12.0"
+    }
+  },
+  "validation": {
+    "packageManager": "pnpm",
+    "packageManagerVersion": "11.5.0",
+    "lockfile": "pnpm-lock.yaml",
+    "scripts": {
+      "check": "check",
+      "test": "test",
+      "build": "build"
+    }
+  },
+  "delivery": {
+    "adapterId": "fixture-mimibook",
+    "targetId": "buttercup",
+    "endpoints": {
+      "health": "https://mimibook.example.test/health",
+      "frontendVersion": "https://mimibook.example.test/sdk/frontend-version",
+      "serverVersion": "https://mimibook.example.test/sdk/server-version"
+    },
+    "drainTimeoutSeconds": 120
+  },
+  "mapping": {
+    "serviceId": "mimibook",
+    "hostId": "buttercup",
+    "provenance": {
+      "kind": "inventory",
+      "reference": "hosts/buttercup/inventory.yaml",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "recordedAt": "2026-10-14T12:00:00Z"
+    }
+  }
+}

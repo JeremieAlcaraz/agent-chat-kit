@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "kind": "authority",
+  "origin": "https://forge.example.test",
+  "scope": {
+    "owners": [
+      "fixture-owner"
+    ],
+    "repositories": []
+  },
+  "grants": [],
+  "readiness": {
+    "runner": "unknown",
+    "snapshotReader": "unknown",
+    "evidence": []
+  }
+}
