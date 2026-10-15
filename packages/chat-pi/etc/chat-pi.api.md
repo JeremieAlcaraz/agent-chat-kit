@@ -11,6 +11,75 @@ import type { ChatJsonValue } from '@jeremie/chat-core';
 import type { MaybePromise } from '@jeremie/chat-core';
 import type { PortableChatStreamEvent } from '@jeremie/chat-core';
 
+// @public (undocumented)
+export type CloverModelCatalog = {
+    readonly baseUrl: string;
+    list(options?: {
+        refresh?: boolean;
+        signal?: AbortSignal;
+    }): Promise<CloverModelCatalogSnapshot>;
+};
+
+// @public (undocumented)
+export type CloverModelCatalogOptions = {
+    baseUrl: string;
+    getApiKey: () => MaybePromise<string>;
+    fetch?: typeof globalThis.fetch;
+    ttlMs?: number;
+    timeoutMs?: number;
+    maxModels?: number;
+    maxResponseBytes?: number;
+    now?: () => number;
+};
+
+// @public
+export type CloverModelCatalogSnapshot = {
+    readonly models: readonly {
+        readonly id: string;
+    }[];
+    readonly fetchedAt: number;
+    readonly expiresAt: number;
+};
+
+// @public
+export class CloverModelError extends Error {
+    constructor(code: string);
+    // (undocumented)
+    readonly code: string;
+    static toChatError(error: unknown): ChatErrorEvent;
+}
+
+// @public (undocumented)
+export type CloverModelProfile = {
+    readonly model: PiSdkModel;
+    readonly thinkingLevels?: readonly PiSdkThinkingLevel[];
+};
+
+// @public (undocumented)
+export type CloverModelResolver = {
+    resolve(selection: {
+        id: string;
+        thinkingLevel?: PiSdkThinkingLevel;
+    }, options?: {
+        signal?: AbortSignal;
+        refresh?: boolean;
+    }): Promise<PiSdkModelSelection>;
+};
+
+// @public (undocumented)
+export type CloverModelResolverOptions = {
+    catalog: CloverModelCatalog;
+    provider: string;
+    resolveProfile: (id: string) => MaybePromise<CloverModelProfile | undefined>;
+    requiredApi?: "openai-responses" | "openai-completions";
+};
+
+// @public
+export function createCloverModelCatalog(options: CloverModelCatalogOptions): CloverModelCatalog;
+
+// @public
+export function createCloverModelResolver(options: CloverModelResolverOptions): CloverModelResolver;
+
 // @public
 export function createInMemoryPiSessionStore(options: InMemoryPiSessionStoreOptions): PiSessionStore;
 
@@ -27,7 +96,7 @@ export function createPiSdkChatExecutor<Request>(options: PiSdkChatExecutorOptio
 export function createPiSdkSessionChatExecutor<Request>(options: PiSdkSessionChatExecutorOptions<Request>): ChatExecutor<Request>;
 
 // @public
-export function createPiSdkSessionFactory<Request>(options: PiSdkSessionOptions): PiChatSessionFactory<Request>;
+export function createPiSdkSessionFactory<Request>(options: PiSdkSessionOptions<Request>): PiChatSessionFactory<Request>;
 
 // @public
 export function createPiSessionChatExecutor<Request>(options: PiSessionChatExecutorOptions<Request>): ChatExecutor<Request>;
@@ -48,6 +117,12 @@ export function isChatJsonValue(value: unknown): value is ChatJsonValue;
 // @public
 export function mapPiSessionEvent<Request>(event: PiRuntimeEvent, request: Request, options?: PiEventMappingOptions<Request>): PortableChatStreamEvent | undefined;
 
+// @public
+export function modelMetadata(selection: PiSdkModelSelection): PiChatModelMetadata;
+
+// @public
+export function normalizeCloverBaseUrl(value: string): string;
+
 // @public (undocumented)
 export type PiChatExecutorOptions<Request> = {
     createSession: PiChatSessionFactory<Request>;
@@ -61,9 +136,19 @@ export type PiChatExecutorOptions<Request> = {
     mapError?: (error: unknown, request: Request) => ChatErrorEvent;
 };
 
+// @public
+export type PiChatModelMetadata = {
+    readonly provider: string;
+    readonly id: string;
+    readonly api: string;
+    readonly thinkingLevel: PiSdkThinkingLevel;
+};
+
 // @public (undocumented)
 export type PiChatSession = {
     readonly activeTools?: readonly string[];
+    readonly model?: PiChatModelMetadata;
+    selectModel?(selection: PiSdkModelSelection): Promise<void>;
     subscribe(listener: (event: PiRuntimeEvent) => void): () => void;
     prompt(text: string): Promise<void>;
     abort(): Promise<void>;
@@ -108,23 +193,63 @@ export type PiRuntimeEventContext<Request> = {
 };
 
 // @public (undocumented)
-export type PiSdkChatExecutorOptions<Request> = Omit<PiChatExecutorOptions<Request>, "createSession"> & PiSdkSessionOptions;
+export type PiSdkChatExecutorOptions<Request> = Omit<PiChatExecutorOptions<Request>, "createSession"> & PiSdkSessionOptions<Request>;
 
 // @public (undocumented)
 export type PiSdkChatRequest<Actor, Resource, Message> = ChatExecutionRequest<Actor, Resource, Message>;
 
 // @public
-export type PiSdkSessionChatExecutorOptions<Request> = Omit<PiSessionChatExecutorOptions<Request>, "createSession"> & PiSdkSessionOptions;
+export type PiSdkModel = {
+    id: string;
+    name: string;
+    provider: string;
+    api: string;
+    baseUrl: string;
+    reasoning: boolean;
+    input: ("text" | "image")[];
+    contextWindow: number;
+    maxTokens: number;
+    cost: {
+        input: number;
+        output: number;
+        cacheRead: number;
+        cacheWrite: number;
+    };
+    thinkingLevelMap?: Partial<Record<PiSdkThinkingLevel, string | null>>;
+    samplingParams?: Record<string, unknown>;
+    headers?: Record<string, string>;
+    compat?: {
+        supportsStore?: boolean;
+        supportsStrictMode?: boolean;
+        supportsOpenAIGrammarTools?: boolean;
+        sessionAffinityFormat?: "openai" | "openai-nosession" | "openrouter";
+        supportsLongCacheRetention?: boolean;
+    };
+};
 
 // @public (undocumented)
-export type PiSdkSessionOptions = {
+export type PiSdkModelSelection = {
+    readonly model: PiSdkModel;
+    readonly thinkingLevel: PiSdkThinkingLevel;
+};
+
+// @public
+export type PiSdkSessionChatExecutorOptions<Request> = Omit<PiSessionChatExecutorOptions<Request>, "createSession" | "prepareSession"> & PiSdkSessionOptions<Request>;
+
+// @public (undocumented)
+export type PiSdkSessionOptions<Request = unknown> = {
     cwd: string;
     agentDir: string;
     allowedTools: readonly string[];
     additionalExtensionPaths?: readonly string[];
     additionalSkillPaths?: readonly string[];
     additionalPromptTemplatePaths?: readonly string[];
+    resolveModel?: (request: Request) => MaybePromise<PiSdkModelSelection>;
+    onModelResolved?: (model: PiChatModelMetadata, request: Request) => void;
 };
+
+// @public (undocumented)
+export type PiSdkThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 
 // @public
 export class PiSessionBusyError extends Error {
@@ -137,6 +262,7 @@ export class PiSessionBusyError extends Error {
 export type PiSessionChatExecutorOptions<Request> = PiChatExecutorOptions<Request> & {
     sessionStore: PiSessionStore;
     resolveSessionIdentity: PiSessionIdentityResolver<Request>;
+    prepareSession?: (session: PiChatSession, request: Request) => MaybePromise<void>;
 };
 
 // @public

@@ -23,6 +23,9 @@ import {
 } from "@jeremie/chat-ai-sdk";
 import {
   createPiChatExecutor,
+  createCloverModelCatalog,
+  createCloverModelResolver,
+  modelMetadata,
   type PiChatSession,
   type PiRuntimeEvent,
 } from "@jeremie/chat-pi";
@@ -371,5 +374,26 @@ try {
 } finally {
   console.error = originalConsoleError;
 }
+
+// New exports/types must survive tarball installation, not just workspace imports.
+const externalCatalog = createCloverModelCatalog({
+  baseUrl: "https://clover.example/v1",
+  getApiKey: () => "synthetic-key",
+  fetch: async () => Response.json({ data: [{ id: "fixture-model", private: "not-public" }] }),
+});
+assert.deepEqual((await externalCatalog.list()).models, [{ id: "fixture-model" }]);
+const externalResolver = createCloverModelResolver({
+  catalog: externalCatalog,
+  provider: "clover",
+  requiredApi: "openai-responses",
+  resolveProfile: id => ({ model: {
+    id, name: id, provider: "clover", api: "openai-responses", baseUrl: "https://clover.example/v1",
+    reasoning: false, input: ["text"], contextWindow: 8000, maxTokens: 1000,
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+  } }),
+});
+assert.deepEqual(modelMetadata(await externalResolver.resolve({ id: "fixture-model" })), {
+  id: "fixture-model", provider: "clover", api: "openai-responses", thinkingLevel: "off",
+});
 
 console.log("external consumer fixture passed");

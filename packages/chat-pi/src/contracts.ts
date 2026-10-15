@@ -5,6 +5,8 @@ import type {
   MaybePromise,
 } from "@jeremie/chat-core";
 
+import type { PiChatModelMetadata, PiSdkModelSelection } from "./model-resolution.js";
+
 /** Opaque native Pi event for operator observation and reviewed portable projection. */
 export type PiRuntimeEvent = {
   readonly type: string;
@@ -13,6 +15,10 @@ export type PiRuntimeEvent = {
 
 export type PiChatSession = {
   readonly activeTools?: readonly string[];
+  /** Safe projection of the currently effective model, when owned by the SDK factory. */
+  readonly model?: PiChatModelMetadata;
+  /** SDK-owned in-memory switch; never pass unchecked browser objects. */
+  selectModel?(selection: PiSdkModelSelection): Promise<void>;
   subscribe(listener: (event: PiRuntimeEvent) => void): () => void;
   prompt(text: string): Promise<void>;
   abort(): Promise<void>;
@@ -96,7 +102,7 @@ export type PiSdkChatRequest<Actor, Resource, Message> = ChatExecutionRequest<
   Message
 >;
 
-export type PiSdkSessionOptions = {
+export type PiSdkSessionOptions<Request = unknown> = {
   cwd: string;
   agentDir: string;
   /** Exact active tool allowlist. An empty list produces a model-only session. */
@@ -104,9 +110,13 @@ export type PiSdkSessionOptions = {
   additionalExtensionPaths?: readonly string[];
   additionalSkillPaths?: readonly string[];
   additionalPromptTemplatePaths?: readonly string[];
+  /** Trusted server resolver; omission preserves legacy settings-based selection. */
+  resolveModel?: (request: Request) => MaybePromise<PiSdkModelSelection>;
+  /** Effective metadata only, after native Pi identity/thinking verification. */
+  onModelResolved?: (model: PiChatModelMetadata, request: Request) => void;
 };
 
 export type PiSdkChatExecutorOptions<Request> = Omit<
   PiChatExecutorOptions<Request>,
   "createSession"
-> & PiSdkSessionOptions;
+> & PiSdkSessionOptions<Request>;

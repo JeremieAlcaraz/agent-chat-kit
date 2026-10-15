@@ -2,11 +2,14 @@ export * from "./contracts.js";
 export * from "./event-mapper.js";
 export * from "./runtime.js";
 export * from "./sdk-session.js";
+export * from "./model-catalog.js";
+export * from "./model-resolution.js";
 export * from "./session-lifecycle.js";
 export * from "./session-store.js";
 
 import type { ChatExecutor } from "@jeremie/chat-core";
 import type { PiSdkChatExecutorOptions } from "./contracts.js";
+import { CloverModelError } from "./model-catalog.js";
 import { createPiChatExecutor } from "./runtime.js";
 import { createPiSdkSessionFactory } from "./sdk-session.js";
 
@@ -23,6 +26,6 @@ export function createPiSdkChatExecutor<Request>(
     selectToolInput: options.selectToolInput,
     selectToolUpdate: options.selectToolUpdate,
     selectToolOutput: options.selectToolOutput,
-    mapError: options.mapError,
+    mapError: options.mapError ?? CloverModelError.toChatError,
   });
 }
