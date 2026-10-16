@@ -4,9 +4,100 @@
 
 ```ts
 
+import type { ChatApprovalErrorCode } from '@jeremie/chat-actions';
+import type { ChatProposal } from '@jeremie/chat-actions';
 import { CSSProperties } from 'react';
 import type { PortableChatStreamEvent } from '@jeremie/chat-core';
 import { ReactElement } from 'react';
+
+// @public
+export function ChatActionCard(input: ChatActionCardProps): ReactElement;
+
+// @public (undocumented)
+export type ChatActionCardCallback = (request: ChatActionCardRequest) => void | Promise<void>;
+
+// @public (undocumented)
+export type ChatActionCardProps = {
+    snapshot: ChatActionCardSnapshot;
+    interactive?: boolean;
+    onConfirm?: ChatActionCardCallback;
+    onReject?: ChatActionCardCallback;
+    onCheckStatus?: ChatActionCardCallback;
+    theme?: ChatUiTheme;
+    style?: ChatUiStyle;
+    className?: string;
+    lang?: string;
+    confirmLabel?: string;
+    rejectLabel?: string;
+    checkStatusLabel?: string;
+    detailsLabel?: string;
+    beforeLabel?: string;
+    afterLabel?: string;
+    unavailableLabel?: string;
+    resultLabel?: string;
+    readOnlyLabel?: string;
+    missingPreviewLabel?: string;
+    warningLabel?: string;
+    confirmingLabel?: string;
+    rejectingLabel?: string;
+    checkingLabel?: string;
+    uncertainLabel?: string;
+    checkFailedLabel?: string;
+    statusLabels?: Partial<Record<ChatActionCardStatus, string>>;
+};
+
+// @public
+export type ChatActionCardRequest = Readonly<Pick<ChatActionCardSnapshot, "scopeId" | "id" | "version" | "actionId" | "actionVersion">>;
+
+// @public (undocumented)
+export type ChatActionCardSnapshot = {
+    readonly key: string;
+    readonly scopeId: string;
+    readonly id: string;
+    readonly version: number;
+    readonly actionId: string;
+    readonly actionVersion: number;
+    readonly status: ChatActionCardStatus;
+    readonly title: string;
+    readonly summary?: string;
+    readonly changes: readonly ChatActionChange[];
+    readonly result?: string;
+    readonly details?: string;
+    readonly reviewable: boolean;
+    readonly warnings: readonly ChatActionCardWarning[];
+};
+
+// @public (undocumented)
+export type ChatActionCardStatus = "pending" | "applying" | "applied" | "rejected" | "expired" | "stale" | "uncertain" | "error";
+
+// @public (undocumented)
+export type ChatActionCardWarning = "presentation_failed" | "invalid_presentation" | "change_limit";
+
+// @public
+export type ChatActionChange = {
+    readonly label: string;
+    readonly before?: string;
+    readonly after?: string;
+};
+
+// @public (undocumented)
+export type ChatActionPresentation = {
+    title?: string;
+    summary?: string;
+    changes?: readonly ChatActionChange[];
+    result?: string;
+    details?: string;
+};
+
+// @public (undocumented)
+export type ChatActionProjectionOptions = {
+    scopeId: string;
+    errorCode?: ChatApprovalErrorCode;
+    selectPresentation?: (context: ChatActionSelectionContext) => ChatActionPresentation | undefined;
+};
+
+// @public (undocumented)
+export type ChatActionSelectionContext = Readonly<Pick<ChatProposal, "id" | "version" | "actionId" | "actionVersion" | "status" | "input" | "review" | "output">>;
 
 // @public
 export function ChatActivityFeed(input: ChatActivityFeedProps): ReactElement;
@@ -142,6 +233,9 @@ export type ChatUiTheme = "inherit" | "light" | "dark";
 export function projectAiSdkChatActivity(message: ChatActivityUIMessage, options?: Omit<ChatActivityProjectionOptions, "runId"> & {
     runId?: string;
 }): ChatActivitySnapshot;
+
+// @public
+export function projectChatActionProposal(proposal: ChatProposal, options: ChatActionProjectionOptions): ChatActionCardSnapshot;
 
 // @public
 export function projectChatActivityEvents(events: readonly PortableChatStreamEvent[], options: ChatActivityProjectionOptions): ChatActivitySnapshot;

@@ -9,6 +9,7 @@ export function giftRunOutcome(event: { isAbort: boolean; isError: boolean; isDi
 
 /** Reviewed demo policy: only the read-only tool's bounded interest strings, never arbitrary JSON/errors. */
 export function selectGiftActivity(item: ChatActivitySelectionContext) {
+  if (item.technicalName === "proposeDemoNote") return { label: "Préparer une proposition", summary: "Préparation seulement : aucune note n’est enregistrée par cet outil." };
   if (item.technicalName !== "readContactInterests") return undefined;
   const output = item.output;
   const interests = output && typeof output === "object" && "interests" in output && Array.isArray(output.interests)

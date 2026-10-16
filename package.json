@@ -23,6 +23,7 @@
   "dependencies": {
     "@ai-sdk/openai": "4.0.13",
     "@jeremie/chat-ai-sdk": "workspace:*",
+    "@jeremie/chat-actions": "workspace:*",
     "@jeremie/chat-core": "workspace:*",
     "@jeremie/chat-http": "workspace:*",
     "@jeremie/chat-ui": "workspace:*",

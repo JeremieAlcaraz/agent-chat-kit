@@ -1,6 +1,6 @@
 # @jeremie/chat-ui
 
-Opt-in React presentation for safe streaming Markdown and literal user messages. No transport, model chooser, tool execution/approval/retry, business mutation, auto-scroll or application integration. Tool/activity presentation is read-only. The portable core stays framework-neutral.
+Opt-in React presentation for safe streaming Markdown, literal user messages, read-only activity and reviewed action cards. No transport, model chooser, tool execution, server authorization, business mutation, automatic retry, auto-scroll or application integration. Human action-card callbacks are explicitly consumer-owned. The portable core stays framework-neutral.
 
 ## Use
 
@@ -55,6 +55,50 @@ These are pure projections of an accumulated event prefix or an existing message
 
 `ChatActivityFeed` has stable keyed rows/native details, literal summaries and separate technical/business names. No status is communicated by color alone. Localize `label`, `runLabel`, `detailsLabel`, `durationLabel`, `emptyLabel`, `warningLabel`, `statusLabels` and `runStatusLabels`. Only the run boundary is a polite status region, not every changing payload. Existing client/encoders already retain nontext parts; integrations must not text-filter them.
 
+## Reviewed action cards
+
+```tsx
+import { ChatActionCard } from '@jeremie/chat-ui';
+import { projectChatActionProposal } from '@jeremie/chat-ui/actions';
+
+// proposal is an authenticated server record, not model-generated JSON.
+const snapshot = projectChatActionProposal(proposal, {
+  scopeId: ownedActorResourceConversationKey,
+  selectPresentation: p => ({
+    title: 'Update a note', summary: 'A reviewed, server-filtered change.',
+    // Explicitly select approved plain strings from p.review / p.output.
+    // Never JSON.stringify arbitrary input, scope, review or output.
+  }),
+});
+<ChatActionCard snapshot={snapshot} interactive
+  onConfirm={async request => {
+    acceptIfCurrent(request, await applicationApi.confirm(request.id, request.version));
+  }}
+  onReject={async request => {
+    acceptIfCurrent(request, await applicationApi.reject(request.id, request.version));
+  }}
+  onCheckStatus={async request => {
+    acceptIfCurrent(request, await applicationApi.readStatus(request.id)); // READ ONLY
+  }}
+/>
+```
+
+The API functions and `acceptIfCurrent` above are application-owned, not new SDK endpoints. That state helper must accept only an authenticated response for the expected scope/ID, and update controlled proposal state only while the request still matches the currently selected scope/ID/version; discard late responses after a resource/version change. Import the CSS once as above. Reuse the existing `chat-actions` approval controller, store and authenticated human route. The UI does not implement another approval protocol, provide credentials, grant permissions, change inputs, edit proposals or execute business actions. The small `chat-actions` dependency supplies types only; the `./actions` projection entry has no React/AI SDK/browser imports. Core/actions/server packages gain no React dependency.
+
+`projectChatActionProposal` maps actual `proposed/applying/applied/rejected/expired/stale/uncertain` records to immutable safe snapshots (`proposed` displays as `pending`). Optional `errorCode` accepts only existing `ChatApprovalErrorCode` values: expired/stale/uncertain stay explicit, other refusals display a generic non-success `error`. Do not pass raw exceptions/messages. Results are included only for explicit applied status. No expiry, success, cancellation rollback or retry safety is inferred from a browser clock, elapsed request or supplied result text.
+
+A reviewed selector may return `title` (200 characters), `summary` (1000), `details` (4000), `result` (2000) and at most 20 changes with `label` (200), optional `before/after` (1000 each). Empty before/after strings mean empty values, not missing fields. Everything is literal escaped text, not Markdown/HTML. Default projections omit all raw arguments, server scope/revision, previews, results and private errors. Invalid/failed/truncated presentation yields fixed diagnostics and disables reviewability, rather than authorizing a partial change preview. Selectors are trusted synchronous pure application code, not a sandbox or universal secret scanner. Server filtering before transport remains required.
+
+The identity key includes consumer-owned `scopeId`, proposal ID/version and action ID/version. `scopeId` is a correlation boundary, never a human capability or authority. Requests contain these coordinates only, frozen; the server must reload canonical actor/resource/conversation/proposal, authenticate the human, verify version/revision, authorize and apply with appropriate CAS/idempotence. Do not spread request fields into trusted server context.
+
+Cards default to **read-only history**. Explicit `interactive` plus reviewed preview and callbacks enables pending controls. Rendering, mounting, rerendering, restored history and callback replacement never execute a callback. Native type=button controls and details are keyboard accessible and localizable; no forms submit implicitly. Labels/themes use the same scoped styling as messages.
+
+A synchronous local lock blocks confirm/reject/status double-click races while a callback is outstanding, including a prop identity/version change. This is a mounted-instance UX guard, not global/durable deduplication: different mounts, tabs, remounts or restart still require real server CAS/idempotence. The consumer must give network calls bounded deadlines. The component never retries, polls or installs timers.
+
+**Resolving a callback is not an applied/rejected outcome.** Callbacks must update controlled `snapshot` from the actual server response. If a write callback throws or finishes while the original proposal is still pending, controls remain disabled and the UI requests status/reconciliation; exceptions are not rendered or logged. A successful status callback alone does not reopen that attempted version. Supply a new genuinely reviewed server version after reconciliation if further action is needed. Explicit subsequent server terminal/applying states are displayed directly. A failed status check never resends the original operation. Old request UI state is scoped to its original key and cannot label a new scope/version as applied; consumers must likewise reject stale async responses in their own data store.
+
+Localizable props cover all statuses, before/after/missing/result/details labels, confirm/reject/status buttons, progress/read-only/preview/diagnostic/uncertainty notices. Only the small status region is polite-live; entire reviews/results are not repeatedly announced. Programmatic browser checks are not actual screen-reader certification.
+
 ## Styling and accessibility
 
 No Tailwind, global reset, remote fonts, icons or automatic dark-mode switch. Import the exported stylesheet explicitly. It is marked as a CSS side effect so bundlers preserve it; JS does not import CSS, allowing ordinary Node SSR. Override these scoped variables on the message or an ancestor:
@@ -78,6 +122,8 @@ React Markdown 10 + GFM; no raw HTML parser, arbitrary plugins, custom HTML/comp
 ESM; React **>=18.3.1 <20**, with one consumer-owned React runtime. React DOM is only a test/SSR dependency here, not a runtime dependency. Type declarations support React types >=18.3.0 <20. React 18.3.1/types18 and React19.2.7/types19 are checked from installed tarballs. Browser acceptance uses React19. This is React UI, not a native Svelte/React Native component; existing consumers are unchanged.
 
 `pnpm build`, `pnpm test`, `pnpm check`; `pnpm preview:build` builds a synthetic local browser fixture in the OS temporary directory (`sdk43-browser`) (no service started). In the browser fixture, `window.sdk43Regressions()` runs ten browser-only regressions (expect `failed: []`): stable table/code/link DOM, focus/scroll/selection during append/completion, locale/theme label refresh, computed sizes with/without disclosure, and activity disclosure/focus/selection, run isolation and safe details. These browser regressions use test-only React DOM `flushSync` to await actual commits; they are separate from the Node SSR suite and are not silently run by `pnpm test`.
+
+`window.sdk45Regressions()` additionally runs five asynchronous action-card DOM regressions: double/cross-action clicks and version races, timeout/status without replay, explicit rejection and scope isolation, unmount/history without replay, and stable native details/focus/selection. The Node SSR/projection suite totals 61 tests (46 existing plus 15 proposal/card tests). These synthetic callbacks do not certify real authorization, database effects, durable idempotence or assistive technology.
 
 The workspace API/release/tarball checks include this package and its CSS. New package membership does not enroll a consumer or enable delivery; enrollment/propagation of UI is deferred to the delivery tasks.
 

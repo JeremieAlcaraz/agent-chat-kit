@@ -1,5 +1,7 @@
 # Functional Next.js chat demonstration
 
+> Historical SDK44 read-only validation. The later SDK45 reviewed-card integration in `/chat` adds an isolated fictional scratchpad and separate human confirmation route; see [the current demo report](reviewed-demo-validation.md). Original results and limitations below are preserved.
+
 ## Purpose and scope
 
 The previous `chat-ui` fixture remains useful for automated rendering/keyboard regressions, but is not a human functional chat recipe: no composer, no live model, and independent synthetic advancement buttons. This integration instead reuses the existing Next.js gift assistant, its canonical server bridge, AI SDK transport/runtime and conversation shell.

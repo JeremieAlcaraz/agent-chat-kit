@@ -11,7 +11,7 @@ Use the smallest set of layers that matches the application boundary. Packages a
 | `@jeremie/chat-http` | Framework-neutral Web `Request`/`Response` parsing, limits, request IDs, errors, and cancellation | The application needs a portable HTTP chat boundary | A framework router, agent runtime, model provider, or UI state |
 | `@jeremie/chat-hono` | Thin Hono adapter around `@jeremie/chat-http` | The server is built with Hono | Chat contracts, business logic, authentication, or agent execution |
 | `@jeremie/chat-client` | Optional framework-neutral browser transport and observable chat state | A browser UI needs a small client-side state/transport layer without adopting a UI framework | Server sessions, credentials, authorization, or model/tool execution |
-| `@jeremie/chat-ui` | Optional React messages, safe streaming Markdown and ordered read-only agent/tool activity with scoped CSS | A React consumer needs shared accessible presentation | Transport, model choice, tool execution/approval/replay, action cards, business mutations, or automatic enrollment |
+| `@jeremie/chat-ui` | Optional React messages, safe streaming Markdown, ordered activity and controlled reviewed-action cards with scoped CSS | A React consumer needs shared accessible presentation | Transport, model choice, server authorization, tool execution/replay, business mutations, or automatic enrollment |
 
 ## Common compositions
 
@@ -53,7 +53,7 @@ Add `chat-client` when the browser needs portable observable state and transport
 
 ### Shared React presentation (optional)
 
-Pass accumulated, server-filtered text to `ChatMessage`/`ChatMarkdown` and import `@jeremie/chat-ui/styles.css` once. The package does not require `chat-client` or AI SDK, and adds no React dependency to the core/server packages. See [`chat-ui/README.md`](../packages/chat-ui/README.md). Adoption into existing apps remains a separate task.
+Pass accumulated, server-filtered text to `ChatMessage`/`ChatMarkdown` and import `@jeremie/chat-ui/styles.css` once. The package does not require `chat-client` or AI SDK, and adds no React dependency to the core/server packages. See [`chat-ui/README.md`](../packages/chat-ui/README.md). Reviewed proposals can use the React-free `@jeremie/chat-ui/actions` projection and opt-in controlled `ChatActionCard`; authenticated callbacks and actual outcomes remain consumer/server-owned. Adoption into existing apps remains a separate task.
 
 ### Shared application actions (optional)
 

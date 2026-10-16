@@ -178,6 +178,8 @@ const expectedEntries = {
     "package/dist/index.d.ts", "package/dist/index.js", "package/dist/index.js.map", "package/dist/styles.css",
     "package/dist/activity.d.ts", "package/dist/activity.js", "package/dist/activity.js.map",
     "package/dist/activity-view.d.ts", "package/dist/activity-view.js", "package/dist/activity-view.js.map",
+    "package/dist/actions.d.ts", "package/dist/actions.js", "package/dist/actions.js.map",
+    "package/dist/action-card.d.ts", "package/dist/action-card.js", "package/dist/action-card.js.map",
   ],
   "@jeremie/chat-client": [
     "package/LICENSE",
@@ -261,6 +263,8 @@ try {
 
   if (uiManifest.dependencies?.["@jeremie/chat-core"] !== coreManifest.version || uiManifest.exports?.["./activity"]?.default !== "./dist/activity.js"
     || uiManifest.exports?.["./activity"]?.types !== "./dist/activity.d.ts") throw new Error("chat-ui activity projection must use the packed core and export its server-safe entry");
+  if (uiManifest.dependencies?.["@jeremie/chat-actions"] !== actionsManifest.version || uiManifest.exports?.["./actions"]?.default !== "./dist/actions.js"
+    || uiManifest.exports?.["./actions"]?.types !== "./dist/actions.d.ts") throw new Error("chat-ui proposal projection must use packed chat-actions contracts and its server-safe entry");
   if (actionsManifest.dependencies?.["@jeremie/chat-core"] !== coreManifest.version) {
     throw new Error("chat-actions does not depend on the packed chat-core version");
   }
@@ -291,6 +295,7 @@ try {
 
   const localCore = `file:${coreTarball.replaceAll("\\", "/")}`;
   const localHttp = `file:${httpTarball.replaceAll("\\", "/")}`;
+  const localActions = `file:${actionsTarball.replaceAll("\\", "/")}`;
 
   async function validateConsumer(directory, aiVersion, reactVersion, reactTypesVersion, reactDomTypesVersion, executeFixture) {
     await cp(fixture, directory, { recursive: true });
@@ -303,7 +308,7 @@ try {
     manifest.devDependencies["@types/react-dom"] = reactDomTypesVersion;
     manifest.dependencies["@jeremie/chat-ui"] = `file:${uiTarball.replaceAll("\\", "/")}`;
     manifest.dependencies["@jeremie/chat-core"] = localCore;
-    manifest.dependencies["@jeremie/chat-actions"] = `file:${actionsTarball.replaceAll("\\", "/")}`;
+    manifest.dependencies["@jeremie/chat-actions"] = localActions;
     manifest.dependencies["@jeremie/chat-pi"] = `file:${piTarball.replaceAll("\\", "/")}`;
     manifest.dependencies["@jeremie/chat-ai-sdk"] = `file:${aiSdkTarball.replaceAll("\\", "/")}`;
     manifest.dependencies["@jeremie/chat-http"] = localHttp;
@@ -314,7 +319,7 @@ try {
     // the exact local tarballs while the release is not yet in the registry.
     await writeFile(
       join(directory, "pnpm-workspace.yaml"),
-      `packages:\n  - "."\n\noverrides:\n  "@jeremie/chat-core": "${localCore}"\n  "@jeremie/chat-http": "${localHttp}"\n`,
+      `packages:\n  - "."\n\noverrides:\n  "@jeremie/chat-core": "${localCore}"\n  "@jeremie/chat-http": "${localHttp}"\n  "@jeremie/chat-actions": "${localActions}"\n`,
     );
     await rm(templatePath);
 

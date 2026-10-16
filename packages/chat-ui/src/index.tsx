@@ -5,6 +5,8 @@ import Markdown, { defaultUrlTransform, type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remend from "remend";
 
+export * from "./actions.js";
+export { ChatActionCard, type ChatActionCardProps, type ChatActionCardRequest, type ChatActionCardCallback } from "./action-card.js";
 export * from "./activity.js";
 export { ChatActivityFeed, type ChatActivityFeedProps } from "./activity-view.js";
 

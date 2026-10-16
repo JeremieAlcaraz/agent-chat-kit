@@ -17,6 +17,9 @@ importers:
       '@base-ui/react':
         specifier: ^1.6.0
         version: 1.6.0(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+      '@jeremie/chat-actions':
+        specifier: workspace:*
+        version: link:packages/chat-actions
       '@jeremie/chat-ai-sdk':
         specifier: workspace:*
         version: link:packages/chat-ai-sdk
@@ -357,6 +360,9 @@ importers:
 
   packages/chat-ui:
     dependencies:
+      '@jeremie/chat-actions':
+        specifier: workspace:*
+        version: link:../chat-actions
       '@jeremie/chat-core':
         specifier: workspace:*
         version: link:../chat-core

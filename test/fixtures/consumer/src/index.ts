@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ChatMarkdown, ChatMessage, ChatActivityFeed, type ChatUiStyle } from "@jeremie/chat-ui";
+import { ChatMarkdown, ChatMessage, ChatActivityFeed, ChatActionCard, type ChatUiStyle } from "@jeremie/chat-ui";
+import { projectChatActionProposal } from "@jeremie/chat-ui/actions";
 import { projectChatActivityEvents, projectAiSdkChatActivity } from "@jeremie/chat-ui/activity";
 import {
   defineChatAction,
@@ -199,6 +200,23 @@ await assert.rejects(proposalController.confirm(draft.id, draft.version, humanCo
 assert.equal((await proposalController.confirm(edited.id, edited.version, humanContext)).status, "applied");
 assert.equal((await proposalController.confirm(edited.id, edited.version, humanContext)).status, "applied");
 assert.deepEqual(fakeNotes, ["direct", "tool", "reviewed"]);
+
+// Shared UI consumes existing authoritative approval records, not a second mutation protocol.
+const draftCard = projectChatActionProposal(draft, { scopeId: "fixture-owned-scope" });
+assert.equal(draftCard.status, "pending"); assert.equal(draftCard.reviewable, false);
+assert(!JSON.stringify(draftCard).includes('"input"'));
+let uiConfirmations = 0;
+const historyCard = renderToStaticMarkup(createElement(ChatActionCard, { snapshot: draftCard, onConfirm: () => { uiConfirmations++; } }));
+assert.equal(uiConfirmations, 0); assert(!historyCard.includes("<button"));
+const appliedCard = projectChatActionProposal(await proposalController.confirm(edited.id, edited.version, humanContext), {
+  scopeId: "fixture-owned-scope", selectPresentation: () => ({ title: "Remember reviewed note", summary: "Reviewed synthetic note", result: "Note recorded" }),
+});
+assert.equal(appliedCard.status, "applied"); assert.notEqual(appliedCard.key, draftCard.key);
+const appliedCardHtml = renderToStaticMarkup(createElement(ChatActionCard, { snapshot: appliedCard, interactive: true, onConfirm: () => { uiConfirmations++; } }));
+assert.match(appliedCardHtml, /Note recorded/); assert(!appliedCardHtml.includes("<button"));
+assert.deepEqual(fakeNotes, ["direct", "tool", "reviewed"]); assert.equal(uiConfirmations, 0);
+const pureActionsEntry = await readFile(new URL(import.meta.resolve("@jeremie/chat-ui/actions")), "utf8");
+assert(!/from ["']react|from ["']@jeremie\/chat-actions/.test(pureActionsEntry));
 
 const tools = {
   rememberDecision: {

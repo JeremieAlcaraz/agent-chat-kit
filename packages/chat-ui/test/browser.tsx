@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import axe from "axe-core";
 import { runBrowserRegressions } from "./browser-regressions.js";
+import { runActionCardRegressions } from "./action-card-browser.js";
+(window as unknown as { sdk45Regressions: typeof runActionCardRegressions }).sdk45Regressions = runActionCardRegressions;
 (window as unknown as { sdk43Regressions: typeof runBrowserRegressions }).sdk43Regressions = runBrowserRegressions;
 (window as unknown as { sdk43Axe: typeof axe }).sdk43Axe = axe;
 import { createRoot } from "react-dom/client";
-import { ChatMessage, ChatActivityFeed, projectChatActivityEvents } from "../dist/index.js";
+import { ChatMessage, ChatActivityFeed, projectChatActivityEvents, ChatActionCard, projectChatActionProposal } from "../dist/index.js";
+import type { ChatProposal } from "@jeremie/chat-actions";
 import type { PortableChatStreamEvent } from "@jeremie/chat-core";
 import "../dist/styles.css";
 
@@ -56,6 +59,18 @@ function activityPreview(phase: number) {
   }) });
 }
 
+function ActionCardFixtures() {
+  return <section data-card-preview aria-label="Synthetic action card fixtures" style={{ display: "grid", gap: 16 }}>
+    <h2>Action cards · synthetic UI states, no backend or business mutation</h2>
+    {(["proposed", "applied", "uncertain", "stale", "rejected"] as const).map(status => {
+      const raw: ChatProposal = { id: `fixture-${status}`, version: 1, actionId: "save_note", actionVersion: 1, scope: { actorId: "fixture", resourceId: "fixture", conversationId: "fixture" }, status, input: {}, review: { revision: "1", before: null, after: null }, expiresAt: 1 };
+      const snapshot = projectChatActionProposal(raw, { scopeId: "fictional-preview", selectPresentation: () => ({ title: "Proposition de note fictive", summary: "Une modification à relire avant de confirmer.", changes: [{ label: "Préférence", before: "Non renseignée", after: "Aime les livres illustrés" }], result: "Résultat fictif appliqué", details: "Aucune donnée réelle ni écriture serveur dans cette fixture." }) });
+      return <ChatActionCard key={status} snapshot={snapshot} interactive={status === "proposed"} onConfirm={async () => {}} onReject={async () => {}} onCheckStatus={async () => {}}
+        confirmLabel="Confirmer" rejectLabel="Refuser" checkStatusLabel="Vérifier le statut" beforeLabel="Avant" afterLabel="Après" detailsLabel="Détails" lang="fr" />;
+    })}
+  </section>;
+}
+
 function Preview() {
   const [dark, setDark] = useState(false), [length, setLength] = useState(answer.length), [streaming, setStreaming] = useState(false);
   const [activityPhase, setActivityPhase] = useState(0);
@@ -79,6 +94,7 @@ function Preview() {
     <ChatMessage role="assistant" content={answer.slice(0, length)} isStreaming={streaming} theme={dark ? "dark" : "light"} authorLabel="Mimi" collapsible summaryLabel="Read the response" />
     <ChatMessage role="assistant" content={answer} authorLabel="Bounded-height variant" theme={dark ? "dark" : "light"} style={{ "--chat-ui-max-block-size": "14rem", "--chat-ui-accent": dark ? "#c4b5fd" : "#6d28d9" }} />
     <p id="reference">Local reference target.</p>
+    <ActionCardFixtures />
   </main>;
 }
 createRoot(document.getElementById("root")!).render(<Preview />);

@@ -36,6 +36,9 @@ li p { color: #55524d; line-height: 1.5; margin: 7px 0 0; }
 .gift-assistant { background: var(--background); display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 20px; }
 .sdk-chat-page { height: 100dvh; max-width: 1000px; margin-inline: auto; }
 .sdk-chat-messages { padding: 24px 4px; }
+.sdk-demo-scratchpad { flex-shrink: 0; background: var(--muted); border-radius: 10px; padding: 10px 14px; margin-top: 10px; font-size: .85rem; overflow-wrap: anywhere; }
+.sdk-demo-scratchpad p { margin: 4px 0; }
+.sdk-demo-scratchpad small { color: var(--muted-foreground); }
 .sdk-chat-turn { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .sdk-chat-turn[data-message-role="user"] { margin-inline-start: min(12%, 72px); }
 .sdk-chat-welcome { max-width: 620px; margin: auto; padding-block: 32px; }
