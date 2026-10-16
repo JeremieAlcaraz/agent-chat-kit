@@ -1,7 +1,8 @@
 import type { ReactElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { ChatMarkdown, ChatMessage, type ChatUiStyle } from "../dist/index.js";
+import { ChatMarkdown, ChatMessage, ChatActivityFeed, projectChatActivityEvents, type ChatUiStyle } from "../dist/index.js";
+import type { PortableChatStreamEvent } from "@jeremie/chat-core";
 
 const content = `## Stable heading
 
@@ -123,6 +124,42 @@ export function runBrowserRegressions() {
       assert(Math.abs(parseFloat(getComputedStyle(text).fontSize) - 19.2) < .02, "Standalone/user size changed");
     }
     return { size: 19.2 };
+  });
+  check("activity details/focus/selection survive updates, terminal state and locale changes", ({ render, node }) => {
+    const events: PortableChatStreamEvent[] = [{ type: "tool-start", toolCallId: "stable", toolName: "lookup" }];
+    const project = () => projectChatActivityEvents(events, { runId: "activity-a", runStatus: "running", selectPresentation: () => ({ label: "Search", summary: `Observed events: ${events.length}`, details: "Stable reviewed detail for text selection." }) });
+    render(<ChatActivityFeed snapshot={project()} />);
+    const details = node<HTMLDetailsElement>("details"), summary = node("summary"), text = node(".chat-ui-activity-detail-text").firstChild!;
+    details.open = true; summary.focus();
+    const selection = window.getSelection()!, range = document.createRange(); range.setStart(text, 0); range.setEnd(text, 6); selection.removeAllRanges(); selection.addRange(range);
+    events.push({ type: "tool-update", toolCallId: "stable", toolName: "lookup", update: { count: 2 } });
+    render(<ChatActivityFeed snapshot={project()} theme="dark" detailsLabel="Détails" />);
+    assert(node("details") === details && details.open && document.activeElement === summary, "Activity update remounted/closed details or lost focus");
+    assert(selection.anchorNode === text && selection.toString() === "Stable", "Activity text selection lost");
+    assert(summary.textContent === "Détails", "Activity locale label stale");
+    events.push({ type: "tool-end", toolCallId: "stable", toolName: "lookup", isError: false }, { type: "finish", cancelled: false });
+    render(<ChatActivityFeed snapshot={project()} />);
+    assert(node("details") === details && details.open && document.activeElement === summary, "Terminal state replaced focused details");
+    assert(node(".chat-ui-activity-item").getAttribute("data-status") === "completed", "Terminal state incorrect");
+    selection.removeAllRanges(); return { sameDetails: true, focusRetained: true, selectionRetained: true, completed: true };
+  });
+
+  check("new runs do not reuse disclosure state of an older call ID", ({ render, node }) => {
+    const events: PortableChatStreamEvent[] = [{ type: "tool-start", toolCallId: "same", toolName: "lookup" }];
+    const snapshot = (runId: string) => projectChatActivityEvents(events, { runId, runStatus: "running", selectPresentation: () => ({ details: "Reviewed detail" }) });
+    render(<ChatActivityFeed snapshot={snapshot("one")} />); const old = node<HTMLDetailsElement>("details"); old.open = true;
+    render(<ChatActivityFeed snapshot={snapshot("two")} />); const fresh = node<HTMLDetailsElement>("details");
+    assert(fresh !== old && !fresh.open, "Disclosure state leaked into a new run"); return { isolated: true };
+  });
+
+  check("activity privacy defaults and literal details create no executable/action DOM", ({ render, node }) => {
+    const marker = "PRIVATE-ACTIVITY-CANARY";
+    const events: PortableChatStreamEvent[] = [{ type: "tool-start", toolCallId: "safe", toolName: "lookup", input: marker }, { type: "tool-end", toolCallId: "safe", toolName: "lookup", isError: true, output: marker }];
+    render(<ChatActivityFeed snapshot={projectChatActivityEvents(events, { runId: "privacy" })} />);
+    const root = node("section"); assert(!root.outerHTML.includes(marker), "Raw payload leaked to DOM");
+    render(<ChatActivityFeed snapshot={projectChatActivityEvents(events, { runId: "privacy", selectPresentation: () => ({ details: "<script>neverExecute()</script>" }) })} />);
+    assert(!root.querySelector("script,button,form,img,a"), "Executable, retry or confirmation element was introduced");
+    assert(root.textContent?.includes("<script>neverExecute()</script>"), "Details were not literal text"); return { rawPayloadHidden: true, literalDetails: true, noActions: true };
   });
   return { passed, failed };
 }

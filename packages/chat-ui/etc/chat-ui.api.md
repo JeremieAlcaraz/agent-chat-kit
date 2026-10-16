@@ -5,7 +5,100 @@
 ```ts
 
 import { CSSProperties } from 'react';
+import type { PortableChatStreamEvent } from '@jeremie/chat-core';
 import { ReactElement } from 'react';
+
+// @public
+export function ChatActivityFeed(input: ChatActivityFeedProps): ReactElement;
+
+// @public (undocumented)
+export type ChatActivityFeedProps = {
+    snapshot: ChatActivitySnapshot;
+    theme?: ChatUiTheme;
+    style?: ChatUiStyle;
+    className?: string;
+    lang?: string;
+    label?: string;
+    runLabel?: string;
+    detailsLabel?: string;
+    durationLabel?: string;
+    emptyLabel?: string;
+    warningLabel?: string;
+    statusLabels?: Partial<Record<ChatActivityStatus, string>>;
+    runStatusLabels?: Partial<Record<ChatActivityRunStatus, string>>;
+};
+
+// @public (undocumented)
+export type ChatActivityItem = {
+    readonly key: string;
+    readonly id: string;
+    readonly kind: ChatActivityKind;
+    readonly technicalName: string;
+    readonly label: string;
+    readonly status: ChatActivityStatus;
+    readonly summary?: string;
+    readonly details?: string;
+    readonly durationMs?: number;
+};
+
+// @public (undocumented)
+export type ChatActivityKind = "tool" | "activity";
+
+// @public
+export type ChatActivityPresentation = {
+    label?: string;
+    summary?: string;
+    details?: string;
+};
+
+// @public (undocumented)
+export type ChatActivityProjectionOptions = {
+    runId: string;
+    runStatus?: ChatActivityRunStatus;
+    maxItems?: number;
+    selectPresentation?: (context: ChatActivitySelectionContext) => ChatActivityPresentation | undefined;
+    selectTiming?: (context: ChatActivitySelectionContext) => {
+        startedAt: number;
+        endedAt: number;
+    } | undefined;
+};
+
+// @public
+export type ChatActivityRunStatus = "running" | "completed" | "failed" | "cancelled" | "unknown";
+
+// @public
+export type ChatActivitySelectionContext = {
+    readonly id: string;
+    readonly kind: ChatActivityKind;
+    readonly technicalName: string;
+    readonly status: ChatActivityStatus;
+    readonly input?: unknown;
+    readonly update?: unknown;
+    readonly output?: unknown;
+    readonly message?: unknown;
+    readonly error?: unknown;
+};
+
+// @public (undocumented)
+export type ChatActivitySnapshot = {
+    readonly runId: string;
+    readonly runStatus: ChatActivityRunStatus;
+    readonly items: readonly ChatActivityItem[];
+    readonly warnings: readonly ChatActivityWarning[];
+};
+
+// @public
+export type ChatActivityStatus = "running" | "pending" | "completed" | "failed" | "denied" | "interrupted" | "unknown";
+
+// @public
+export type ChatActivityUIMessage = {
+    readonly id: string;
+    readonly role: string;
+    readonly parts: readonly unknown[];
+};
+
+// @public (undocumented)
+export type ChatActivityWarning = "invalid_item" | "identity_conflict" | "orphan_event" | "terminal_conflict" | "item_limit" | "presentation_failed" | "invalid_presentation" | "invalid_timing";
 
 // @public
 export function ChatMarkdown(input: ChatMarkdownProps): ReactElement;
@@ -44,6 +137,14 @@ export type ChatUiStyle = CSSProperties & Partial<Record<"--chat-ui-fg" | "--cha
 
 // @public
 export type ChatUiTheme = "inherit" | "light" | "dark";
+
+// @public
+export function projectAiSdkChatActivity(message: ChatActivityUIMessage, options?: Omit<ChatActivityProjectionOptions, "runId"> & {
+    runId?: string;
+}): ChatActivitySnapshot;
+
+// @public
+export function projectChatActivityEvents(events: readonly PortableChatStreamEvent[], options: ChatActivityProjectionOptions): ChatActivitySnapshot;
 
 // (No @packageDocumentation comment for this package)
 

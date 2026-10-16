@@ -5,6 +5,9 @@ import Markdown, { defaultUrlTransform, type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remend from "remend";
 
+export * from "./activity.js";
+export { ChatActivityFeed, type ChatActivityFeedProps } from "./activity-view.js";
+
 /** Inherit consumer variables, or explicitly select the built-in color palette. */
 export type ChatUiTheme = "inherit" | "light" | "dark";
 

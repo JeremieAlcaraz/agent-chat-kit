@@ -16,7 +16,8 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
-    "./styles.css": "./dist/styles.css"
+    "./styles.css": "./dist/styles.css",
+    "./activity": { "types": "./dist/activity.d.ts", "default": "./dist/activity.js" }
   },
   "scripts": {
     "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json && node -e \"require('node:fs').copyFileSync('src/styles.css','dist/styles.css')\"",
@@ -25,7 +26,7 @@
     "preview:build": "node test/build-browser.mjs",
     "prepack": "pnpm build"
   },
-  "dependencies": { "react-markdown": "10.1.0", "remark-gfm": "4.0.1", "remend": "1.4.0" },
+  "dependencies": { "@jeremie/chat-core": "workspace:*", "react-markdown": "10.1.0", "remark-gfm": "4.0.1", "remend": "1.4.0" },
   "peerDependencies": { "react": ">=18.3.1 <20", "@types/react": ">=18.3.0 <20" },
   "peerDependenciesMeta": { "@types/react": { "optional": true } },
   "devDependencies": {

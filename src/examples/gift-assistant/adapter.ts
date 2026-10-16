@@ -1,7 +1,7 @@
 import { defineChatAdapter } from "@jeremie/chat-core";
 import type { UIMessage } from "ai";
 import { z } from "zod";
-import { contactContextSchema, type ContactContext } from "./contact-context";
+import { contactContextSchema, type ContactContext } from "./contact-context.ts";
 
 export type GiftAssistantActor = { id: string };
 export type GiftAssistantResource = {
@@ -13,7 +13,7 @@ function buildGiftAssistantPrompt(contact: ContactContext) {
 
   return `You are a thoughtful relationship assistant. Help only with the selected contact, ${contact.name}.
 Use only the contact facts below; do not invent personal details. Offer three concise, considerate gift ideas when asked. Do not give medical, veterinary, or accessibility advice; if health is mentioned, keep suggestions non-medical.
-When the user asks to remember a new fact, call addContactNote with a short note in English. Do not call it for a suggestion alone.
+This is a read-only SDK demonstration. Before suggesting gifts, call readContactInterests to consult the contact's interests. Never claim to save, update or remember notes: no write tool is available. Respond in the user's language, using readable Markdown.
 
 Selected contact:
 ${contact.name}, ${contact.age}, ${contact.relationship}, ${contact.occupation}, ${contact.location}
@@ -22,12 +22,13 @@ ${notes}`;
 }
 
 const giftAssistantTools = {
-  addContactNote: {
-    description: "Add a new factual note to the currently selected contact.",
-    inputSchema: z.object({
-      note: z.string().min(3).max(180).describe("A concise factual note to remember."),
+  readContactInterests: {
+    description: "Read the selected contact's interests before suggesting gifts. Read-only; no notes are changed.",
+    inputSchema: z.object({}).strict(),
+    outputSchema: z.object({ interests: z.array(z.string().max(180)).max(12) }),
+    execute: (_input: Record<string, never>, { context }: { context: ContactContext }) => ({
+      interests: context.notes.filter(note => note.label === "Interest").map(note => note.detail.slice(0, 180)).slice(0, 12),
     }),
-    outputSchema: z.string(),
   },
 };
 

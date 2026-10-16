@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ChatMarkdown, ChatMessage, type ChatUiStyle } from "@jeremie/chat-ui";
+import { ChatMarkdown, ChatMessage, ChatActivityFeed, type ChatUiStyle } from "@jeremie/chat-ui";
+import { projectChatActivityEvents, projectAiSdkChatActivity } from "@jeremie/chat-ui/activity";
 import {
   defineChatAction,
   executeChatAction,
@@ -27,6 +28,7 @@ import {
 } from "@jeremie/chat-ai-sdk";
 import {
   createPiChatExecutor,
+  mapPiSessionEvent,
   createCloverModelCatalog,
   createCloverModelResolver,
   modelMetadata,
@@ -415,4 +417,50 @@ assert.deepEqual(modelMetadata(await externalResolver.resolve({ id: "fixture-mod
   id: "fixture-model", provider: "clover", api: "openai-responses", thinkingLevel: "off",
 });
 
+// Native Pi projection -> portable encoder -> actual AI SDK client reconstruction -> optional UI.
+const privateActivityCanary = "PRIVATE-SDK44-CANARY";
+const piStart = mapPiSessionEvent({ type: "tool_execution_start", toolCallId: "observed", toolName: "lookup", args: { secret: privateActivityCanary } }, {});
+const piUpdate = mapPiSessionEvent({ type: "tool_execution_update", toolCallId: "observed", toolName: "lookup", partialResult: { count: 3, secret: privateActivityCanary } }, {}, { selectToolUpdate: () => ({ count: 3 }) });
+const piEnd = mapPiSessionEvent({ type: "tool_execution_end", toolCallId: "observed", toolName: "lookup", result: { count: 4, secret: privateActivityCanary }, isError: false }, {}, { selectToolOutput: () => ({ count: 4 }) });
+assert(piStart && piUpdate && piEnd);
+let activityRequests = 0, observedPreliminaryStillRunning = false;
+const activityObserverErrors: unknown[] = [];
+const activitySnapshots: Array<ReturnType<typeof projectAiSdkChatActivity>> = [];
+const observedChat = new ObservableChat({
+  id: "activity-client-fixture",
+  transport: createPortableChatTransport({ api: "http://fixture.invalid/chat", resource: { id: "synthetic" }, fetch: async () => {
+    activityRequests++;
+    return createAiSdkChatEventResponse({ generateId: () => "activity-message", events: (async function* () {
+      yield piStart; await new Promise(resolve => setTimeout(resolve, 10));
+      yield piUpdate; await new Promise(resolve => setTimeout(resolve, 10));
+      yield piEnd; yield { type: "finish" as const, cancelled: false };
+    })() });
+  } }),
+  onObserverError: error => { activityObserverErrors.push(error); },
+  onChange: ({ status, messages }) => {
+    const message = messages.find(m => m.role === "assistant");
+    if (message) {
+      const projected = projectAiSdkChatActivity(message, { runStatus: status === "streaming" ? "running" : "unknown" });
+      activitySnapshots.push(projected);
+      if (message.parts.some(p => p.type === "dynamic-tool" && p.state === "output-available" && p.preliminary === true)
+        && projected.items[0]?.status === "running") observedPreliminaryStillRunning = true;
+    }
+  },
+});
+await observedChat.sendMessage({ text: "Synthetic activity" });
+assert(activitySnapshots.some(s => s.items[0]?.status === "running"));
+assert(observedPreliminaryStillRunning); assert.equal(activityObserverErrors.length, 0);
+const activityMessage = observedChat.messages.find(m => m.role === "assistant")!;
+const snapshotBefore = JSON.stringify(activityMessage);
+assert(!snapshotBefore.includes(privateActivityCanary));
+const activity = projectAiSdkChatActivity(activityMessage, { runStatus: "completed", selectPresentation: item => ({ label: "Search records", summary: item.output ? "4 results" : undefined }) });
+assert.equal(activity.items[0]?.status, "completed"); assert.equal(activity.items[0]?.summary, "4 results");
+const portableActivity = projectChatActivityEvents([piStart, piUpdate, piEnd, { type: "finish", cancelled: false }], { runId: activityMessage.id });
+assert.equal(portableActivity.items[0]?.status, "completed"); assert.equal(portableActivity.items[0]?.key, activity.items[0]?.key);
+const activityHtml = renderToStaticMarkup(createElement(ChatActivityFeed, { snapshot: activity }));
+assert.match(activityHtml, /Search records/); assert(!activityHtml.includes(privateActivityCanary));
+assert(!JSON.stringify(activitySnapshots).includes(privateActivityCanary));
+for (let i = 0; i < 3; i++) assert.deepEqual(projectAiSdkChatActivity(activityMessage), projectAiSdkChatActivity(structuredClone(activityMessage)));
+assert.equal(activityRequests, 1); assert.equal(JSON.stringify(activityMessage), snapshotBefore);
+assert(activityMessage.parts.some(p => p.type === "dynamic-tool"));
 console.log("external consumer fixture passed");

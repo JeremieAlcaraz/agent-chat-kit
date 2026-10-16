@@ -19,7 +19,7 @@ import { type PointerEvent as ReactPointerEvent, useState } from "react";
 export default function Home() {
   const [selectedContactId, setSelectedContactId] = useState(contacts[0].id);
   const [assistantWidth, setAssistantWidth] = useState(460);
-  const { isHydrated, notesByContact, setNotesByContact } = usePersistedContactNotes();
+  const { isHydrated, notesByContact } = usePersistedContactNotes();
   const selectedContact = contacts.find((contact) => contact.id === selectedContactId) ?? contacts[0];
   const selectedNotes = notesByContact[selectedContact.id] ?? selectedContact.notes;
   const selectedContext = createContactContext(selectedContact, selectedNotes);
@@ -44,19 +44,6 @@ export default function Home() {
 
     window.addEventListener("pointermove", update);
     window.addEventListener("pointerup", stop);
-  }
-
-  function addNote(contactId: string, detail: string) {
-    setNotesByContact((current) => {
-      const baseNotes = current[contactId] ?? contacts.find((contact) => contact.id === contactId)?.notes ?? [];
-      return {
-        ...current,
-        [contactId]: [
-          ...baseNotes,
-          { id: `ai-note-${crypto.randomUUID()}`, label: "AI-added note", detail },
-        ],
-      };
-    });
   }
 
   return (
@@ -103,7 +90,7 @@ export default function Home() {
                 <SheetTitle>Gift assistant</SheetTitle>
                 <SheetDescription>Chat about {selectedContact.name} and save relationship notes.</SheetDescription>
               </SheetHeader>
-              <GiftAssistant context={selectedContext} key={selectedContext.id} onAddNote={addNote} />
+              <GiftAssistant context={selectedContext} key={selectedContext.id} />
             </SheetContent>
           </Sheet>
         </div>

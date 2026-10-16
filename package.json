@@ -25,6 +25,7 @@
     "@jeremie/chat-ai-sdk": "workspace:*",
     "@jeremie/chat-core": "workspace:*",
     "@jeremie/chat-http": "workspace:*",
+    "@jeremie/chat-ui": "workspace:*",
     "@ai-sdk/react": "4.0.27",
     "@base-ui/react": "^1.6.0",
     "@streamdown/cjk": "^1.0.3",

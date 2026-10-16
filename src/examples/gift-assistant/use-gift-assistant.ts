@@ -2,45 +2,38 @@
 
 import type { ContactContext } from "./contact-context";
 import { useChat } from "@ai-sdk/react";
-import {
-  DefaultChatTransport,
-  lastAssistantMessageIsCompleteWithToolCalls,
-} from "ai";
-import { useCallback } from "react";
+import { DefaultChatTransport } from "ai";
+import { useCallback, useState } from "react";
+import type { ChatActivityRunStatus } from "@jeremie/chat-ui/activity";
+import { giftRunOutcome } from "./presentation";
 
-type UseContactAssistantOptions = {
-  context: ContactContext;
-  onAddNote: (contactId: string, note: string) => void;
-};
-
-export function useGiftAssistant({ context, onAddNote }: UseContactAssistantOptions) {
-  const { messages, sendMessage, addToolOutput, status, error, stop } = useChat({
+export function useGiftAssistant({ context }: { context: ContactContext }) {
+  const [outcomes, setOutcomes] = useState<Record<string, ChatActivityRunStatus>>({});
+  const [requestOutcome, setRequestOutcome] = useState<ChatActivityRunStatus>("unknown");
+  const { messages, sendMessage, setMessages, clearError, status, error, stop } = useChat({
     transport: new DefaultChatTransport({ api: "/api/chat" }),
-    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
-    onToolCall({ toolCall }) {
-      if (toolCall.dynamic || toolCall.toolName !== "addContactNote") return;
-
-      const input = toolCall.input as { note?: string };
-      const note = input.note?.trim();
-      if (!note) return;
-
-      onAddNote(context.id, note);
-      addToolOutput({
-        tool: "addContactNote",
-        toolCallId: toolCall.toolCallId,
-        output: `Saved the note for ${context.name}.`,
-      });
+    onFinish(event) {
+      const outcome = giftRunOutcome(event);
+      setOutcomes(current => ({ ...current, [event.message.id]: outcome }));
+      setRequestOutcome(outcome);
     },
+    // Server-owned read-only tools only. No automatic client mutation or tool-result replay.
   });
 
   const send = useCallback((text: string) => {
     const message = text.trim();
     if (!message || status === "streaming" || status === "submitted") return;
-    sendMessage(
-      { text: message },
-      { body: { resource: { contactId: context.id } } },
-    );
-  }, [context, sendMessage, status]);
+    setRequestOutcome("running");
+    void sendMessage({ text: message }, { body: { resource: { contactId: context.id } } });
+  }, [context.id, sendMessage, status]);
 
-  return { error, messages, send, status, stop };
+  function reset() {
+    if (status === "streaming" || status === "submitted") return;
+    setMessages([]);
+    setOutcomes({});
+    setRequestOutcome("unknown");
+    clearError();
+  }
+
+  return { error, messages, send, status, stop, outcomes, requestOutcome, reset };
 }

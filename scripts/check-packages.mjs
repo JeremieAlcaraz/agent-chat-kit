@@ -176,6 +176,8 @@ const expectedEntries = {
   "@jeremie/chat-ui": [
     "package/LICENSE", "package/README.md", "package/package.json",
     "package/dist/index.d.ts", "package/dist/index.js", "package/dist/index.js.map", "package/dist/styles.css",
+    "package/dist/activity.d.ts", "package/dist/activity.js", "package/dist/activity.js.map",
+    "package/dist/activity-view.d.ts", "package/dist/activity-view.js", "package/dist/activity-view.js.map",
   ],
   "@jeremie/chat-client": [
     "package/LICENSE",
@@ -257,6 +259,8 @@ try {
   const honoManifest = await inspectTarball(honoTarball, "@jeremie/chat-hono");
   const clientManifest = await inspectTarball(clientTarball, "@jeremie/chat-client");
 
+  if (uiManifest.dependencies?.["@jeremie/chat-core"] !== coreManifest.version || uiManifest.exports?.["./activity"]?.default !== "./dist/activity.js"
+    || uiManifest.exports?.["./activity"]?.types !== "./dist/activity.d.ts") throw new Error("chat-ui activity projection must use the packed core and export its server-safe entry");
   if (actionsManifest.dependencies?.["@jeremie/chat-core"] !== coreManifest.version) {
     throw new Error("chat-actions does not depend on the packed chat-core version");
   }

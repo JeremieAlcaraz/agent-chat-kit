@@ -2,6 +2,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
+import "@jeremie/chat-ui/styles.css";
 import { Geist } from "next/font/google";
 import { cn } from "@/lib/utils";
 

@@ -1,4 +1,4 @@
-import { openai } from "@ai-sdk/openai";
+import { createGiftAssistantModel } from "@/examples/gift-assistant/model";
 import { createAiSdkUIMessageResponse } from "@jeremie/chat-ai-sdk";
 import { createChatHttpHandler } from "@jeremie/chat-http";
 import {
@@ -15,7 +15,7 @@ export const POST = createChatHttpHandler({
     createAiSdkUIMessageResponse({
       runtime: giftAssistantRuntime,
       request: { actor, resource, messages, abortSignal, metadata },
-      model: openai(process.env.OPENAI_MODEL ?? "gpt-4.1-mini"),
+      model: createGiftAssistantModel(process.env.CLOVER_API_KEY),
       maxSteps: 3,
     }),
 });

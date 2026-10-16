@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
     "@jeremie/chat-core",
     "@jeremie/chat-ai-sdk",
     "@jeremie/chat-http",
+    "@jeremie/chat-ui",
   ],
 };
 

@@ -2,162 +2,81 @@
 
 import type { ContactContext } from "./contact-context";
 import { useGiftAssistant } from "./use-gift-assistant";
-import {
-  Conversation,
-  ConversationContent,
-  ConversationEmptyState,
-  ConversationScrollButton,
-} from "@/components/ai-elements/conversation";
-import {
-  Message,
-  MessageContent,
-  MessageResponse,
-} from "@/components/ai-elements/message";
+import { ChatActivityFeed, ChatMessage } from "@jeremie/chat-ui";
+import { projectGiftActivity, giftActivityLabels } from "./presentation";
+import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Suggestion,
-  Suggestions,
-} from "@/components/ai-elements/suggestion";
-import {
-  Tool,
-  ToolContent,
-  ToolHeader,
-  ToolInput,
-  ToolOutput,
-} from "@/components/ai-elements/tool";
 import { Badge } from "@/components/ui/badge";
-import { FormEvent, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { SparklesIcon } from "lucide-react";
 
-type ToolPart = {
-  type: string;
-  state?: string;
-  input?: unknown;
-  output?: unknown;
-  errorText?: string;
-  toolName?: string;
-  toolCallId?: string;
-};
-
-type GiftAssistantProps = {
-  context: ContactContext;
-  onAddNote: (contactId: string, note: string) => void;
-};
-
-export function GiftAssistant({ context, onAddNote }: GiftAssistantProps) {
+export function GiftAssistant({ context }: { context: ContactContext }) {
   const [input, setInput] = useState("");
-  const [openTools, setOpenTools] = useState<Record<string, boolean>>({});
-  const { messages, send, status, error, stop } = useGiftAssistant({ context, onAddNote });
+  const inputId = useId();
+  const { messages, send, status, error, stop, outcomes, requestOutcome, reset } = useGiftAssistant({ context });
   const isBusy = status === "streaming" || status === "submitted";
+  const suggestions = [
+    { label: "Tester Markdown + outil", text: `Consulte les centres d’intérêt de ${context.name}, puis propose trois cadeaux dans un tableau Markdown avec les colonnes idée, raison et budget. Réponds en français.` },
+    { label: "Tester une réponse longue", text: `Écris en français un guide détaillé de 800 mots pour choisir un cadeau pour ${context.name}, avec des titres et des listes.` },
+  ];
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isBusy || !input.trim()) return;
     send(input);
     setInput("");
   }
 
-  return (
-    <section className="gift-assistant" aria-label="Gift assistant conversation">
-      <header className="flex items-start justify-between border-b px-5 py-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <SparklesIcon className="size-4 text-muted-foreground" />
-            <p className="font-medium text-sm">Gift assistant</p>
-          </div>
-          <p className="mt-1 text-muted-foreground text-xs">Helping with {context.name}</p>
-        </div>
-        <Badge variant={isBusy ? "secondary" : "outline"}>{isBusy ? "Thinking" : "Ready"}</Badge>
-      </header>
-
-      <Conversation className="min-h-0 flex-1">
-        <ConversationContent>
-          {messages.length === 0 ? (
-            <ConversationEmptyState
-              description="Ask for a considerate gift idea or save something worth remembering."
-              icon={<SparklesIcon className="size-5" />}
-              title="Start a conversation"
-            />
-          ) : messages.map((message) => (
-            <Message from={message.role} key={message.id}>
-              <MessageContent>
-                {message.parts.map((part, index) => {
-                  if (part.type === "text") {
-                    return <MessageResponse key={index}>{part.text}</MessageResponse>;
-                  }
-
-                  if (part.type.startsWith("tool-") || part.type === "dynamic-tool") {
-                    const toolPart = part as ToolPart;
-                    const toolKey = toolPart.toolCallId ?? `${message.id}-${index}`;
-                    const isOpen = openTools[toolKey] ?? toolPart.state !== "output-available";
-                    return (
-                      <Tool
-                        key={toolKey}
-                        onOpenChange={(open) => setOpenTools((current) => ({ ...current, [toolKey]: open }))}
-                        open={isOpen}
-                      >
-                        <ToolHeader
-                          state={toolPart.state as never}
-                          toolName={toolPart.toolName}
-                          type={toolPart.type as never}
-                        />
-                        <ToolContent>
-                          {toolPart.input ? <ToolInput input={toolPart.input as never} /> : null}
-                          {toolPart.state === "output-available" || toolPart.state === "output-error" ? (
-                            <ToolOutput
-                              errorText={toolPart.errorText as never}
-                              output={toolPart.output as never}
-                            />
-                          ) : null}
-                        </ToolContent>
-                      </Tool>
-                    );
-                  }
-
-                  return null;
-                })}
-              </MessageContent>
-            </Message>
-          ))}
-        </ConversationContent>
-        <ConversationScrollButton />
-      </Conversation>
-
-      <div className="border-t p-4">
-        {messages.length === 0 ? (
-          <Suggestions className="mb-3">
-            <Suggestion
-              onClick={send}
-              suggestion={`Suggest three considerate gifts for ${context.name}.`}
-            >
-              Gift ideas
-            </Suggestion>
-            <Suggestion
-              onClick={send}
-              suggestion={`Remember that ${context.name} likes handmade objects.`}
-            >
-              Add a note
-            </Suggestion>
-          </Suggestions>
-        ) : null}
-        <form className="flex flex-col gap-2" onSubmit={submit}>
-          <Textarea
-            disabled={isBusy}
-            onChange={(event) => setInput(event.currentTarget.value)}
-            placeholder={`Ask about ${context.name}…`}
-            rows={3}
-            value={input}
-          />
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-muted-foreground text-xs">AI Elements conversation</span>
-            <Button disabled={!input.trim() && !isBusy} onClick={isBusy ? stop : undefined} type={isBusy ? "button" : "submit"}>
-              {isBusy ? "Stop" : "Send"}
-            </Button>
-          </div>
-        </form>
-        {error ? <p className="mt-2 text-destructive text-xs">{error.message}</p> : null}
-        <p className="mt-3 text-muted-foreground text-xs">AI can make mistakes. Verify important information.</p>
+  return <section className="gift-assistant" lang="fr" aria-label="Chat de démonstration du SDK">
+    <header className="flex flex-wrap items-start justify-between gap-3 border-b px-2 py-4">
+      <div>
+        <div className="flex items-center gap-2"><SparklesIcon className="size-4" aria-hidden="true" /><h1 className="m-0 text-lg font-semibold">Le chat du SDK</h1></div>
+        <p className="mb-0 mt-1 text-sm text-muted-foreground">Clover · conversation réelle · outils en lecture seule</p>
       </div>
-    </section>
-  );
+      <div className="flex items-center gap-2">
+        <Badge variant={isBusy ? "secondary" : "outline"}>{isBusy ? "Réponse en cours" : error ? "Connexion en échec" : requestOutcome === "cancelled" ? "Arrêtée" : "Prêt"}</Badge>
+        <Button variant="outline" size="sm" disabled={isBusy || messages.length === 0} onClick={reset} type="button">Nouvelle conversation</Button>
+      </div>
+    </header>
+
+    <Conversation className="min-h-0 flex-1">
+      <ConversationContent className="sdk-chat-messages">
+        {messages.length === 0 ? <div className="sdk-chat-welcome">
+          <p className="eyebrow">Recette fonctionnelle · {context.name}</p>
+          <h2>Écris, envoie, observe.</h2>
+          <p>Une vraie conversation avec Clover : réponse progressive, Markdown et résultats d’outils, sans modifier de notes. Essaie un exemple ou écris ta question ci-dessous.</p>
+          <div className="flex flex-wrap gap-2">{suggestions.map(suggestion => <Button key={suggestion.label} variant="outline" type="button" onClick={() => send(suggestion.text)} disabled={isBusy}>{suggestion.label}</Button>)}</div>
+        </div> : messages.map((message, index) => {
+          if (message.role !== "user" && message.role !== "assistant") return null;
+          const live = isBusy && index === messages.length - 1 && message.role === "assistant";
+          const activity = projectGiftActivity(message, live ? "running" : outcomes[message.id] ?? "unknown");
+          const text = message.parts.filter(part => part.type === "text").map(part => part.text).join("\n\n");
+          return <div className="sdk-chat-turn" key={message.id} data-message-role={message.role}>
+            {activity.items.length > 0 && <ChatActivityFeed snapshot={activity} {...giftActivityLabels} lang="fr" />}
+            {(text || message.role === "user") && <ChatMessage role={message.role} content={text} isStreaming={live}
+              authorLabel={message.role === "user" ? "Toi" : "Assistant"} streamingLabel="Réponse en cours"
+              contentLabel="Contenu du message" tableLabel="Tableau · défilement horizontal" codeLabel="Bloc de code"
+              footnoteLabel="Notes de bas de page" footnoteBackLabel="Retour à la référence" taskLabel="Tâche" lang="fr" />}
+            {!live && message.role === "assistant" && activity.items.length === 0 && outcomes[message.id] === "cancelled" && <p className="text-sm text-muted-foreground">Réponse arrêtée. Le texte reçu est conservé.</p>}
+          </div>;
+        })}
+        {status === "submitted" && <p role="status" className="text-sm text-muted-foreground">Demande envoyée à Clover…</p>}
+        {requestOutcome === "cancelled" && messages.at(-1)?.role !== "assistant" && <p role="status" className="text-sm text-muted-foreground">Demande arrêtée avant de recevoir une réponse.</p>}
+      </ConversationContent>
+      <ConversationScrollButton aria-label="Aller au dernier message" />
+    </Conversation>
+
+    <div className="border-t pt-4">
+      {error && <p role="alert" className="text-sm text-destructive">La réponse n’a pas pu être reçue. Vérifie la connexion à Clover avant de renvoyer ta demande. Aucun nouvel essai automatique.</p>}
+      <form className="flex flex-col gap-2" onSubmit={submit}>
+        <label className="text-sm font-medium" htmlFor={inputId}>Ton message à propos de {context.name}</label>
+        <Textarea id={inputId} disabled={isBusy} maxLength={8000} onChange={event => setInput(event.currentTarget.value)} placeholder="Pose ta question…" rows={2} value={input} />
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs text-muted-foreground">Aucune écriture · les confirmations viendront séparément.</span>
+          <Button disabled={!input.trim() && !isBusy} onClick={isBusy ? () => { void stop(); } : undefined} type={isBusy ? "button" : "submit"}>{isBusy ? "Arrêter" : "Envoyer"}</Button>
+        </div>
+      </form>
+    </div>
+  </section>;
 }
