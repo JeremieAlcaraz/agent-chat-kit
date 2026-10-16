@@ -1,6 +1,6 @@
 {
   "name": "@jeremie/chat-actions",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Optional framework-neutral actions shared by application endpoints and chat tools.",
   "license": "MIT",
   "author": "Jérémie Alcaraz",
@@ -13,13 +13,22 @@
   "bugs": "http://host.tailnet.example:3000/jeremiealcaraz/ai-chat-sdk/issues",
   "type": "module",
   "sideEffects": false,
-  "engines": { "node": ">=22.23.1" },
-  "publishConfig": { "registry": "http://host.tailnet.example:3000/api/packages/jeremiealcaraz/npm/" },
-  "files": ["dist"],
+  "engines": {
+    "node": ">=22.23.1"
+  },
+  "publishConfig": {
+    "registry": "http://host.tailnet.example:3000/api/packages/jeremiealcaraz/npm/"
+  },
+  "files": [
+    "dist"
+  ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" }
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
   },
   "scripts": {
     "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json",
@@ -28,7 +37,9 @@
     "test": "node --test test/*.test.ts",
     "prepack": "pnpm --filter @jeremie/chat-core build && pnpm build"
   },
-  "dependencies": { "@jeremie/chat-core": "workspace:*" },
+  "dependencies": {
+    "@jeremie/chat-core": "workspace:*"
+  },
   "devDependencies": {
     "@types/node": "^26.1.1",
     "typescript": "5.9.3",
