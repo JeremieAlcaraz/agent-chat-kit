@@ -10,7 +10,7 @@ import {
 } from "./compatibility-policy.mjs";
 import { loadReleaseConfig } from "./release-config.mjs";
 
-const packageDirectories = ["chat-core", "chat-actions", "chat-pi", "chat-ai-sdk", "chat-http", "chat-hono", "chat-client"];
+const packageDirectories = ["chat-core", "chat-actions", "chat-pi", "chat-ai-sdk", "chat-http", "chat-hono", "chat-client", "chat-ui"];
 const releaseConfig = loadReleaseConfig({});
 const expectedRegistry = releaseConfig.registry;
 const manifests = [];
@@ -31,7 +31,12 @@ for (const directory of packageDirectories) {
   if (manifest.repository?.url !== releaseConfig.repositoryGitUrl) throw new Error(`${manifest.name} has an unexpected repository URL`);
   if (manifest.homepage !== releaseConfig.repositoryUrl) throw new Error(`${manifest.name} has an unexpected homepage`);
   if (manifest.bugs !== `${releaseConfig.repositoryUrl}/issues`) throw new Error(`${manifest.name} has an unexpected issue tracker URL`);
-  if (manifest.sideEffects !== false) throw new Error(`${manifest.name} must declare sideEffects=false`);
+  const expectedSideEffects = manifest.name === "@jeremie/chat-ui" ? ["./dist/styles.css"] : false;
+  if (JSON.stringify(manifest.sideEffects) !== JSON.stringify(expectedSideEffects)) throw new Error(`${manifest.name} has an unexpected sideEffects policy`);
+  if (manifest.name === "@jeremie/chat-ui" && (manifest.exports?.["./styles.css"] !== "./dist/styles.css"
+    || manifest.peerDependencies?.react !== ">=18.3.1 <20" || manifest.dependencies?.react || manifest.dependencies?.["react-dom"])) {
+    throw new Error("chat-ui must export its CSS and use the reviewed React peer, not install a duplicate runtime");
+  }
   if (manifest.exports?.["."]?.types !== "./dist/index.d.ts") throw new Error(`${manifest.name} must export declarations first`);
   if (manifest.exports?.["."]?.default !== "./dist/index.js") throw new Error(`${manifest.name} must export ESM runtime code`);
 

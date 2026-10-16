@@ -173,6 +173,10 @@ const expectedEntries = {
     "package/dist/index.js.map",
     "package/package.json",
   ],
+  "@jeremie/chat-ui": [
+    "package/LICENSE", "package/README.md", "package/package.json",
+    "package/dist/index.d.ts", "package/dist/index.js", "package/dist/index.js.map", "package/dist/styles.css",
+  ],
   "@jeremie/chat-client": [
     "package/LICENSE",
     "package/README.md",
@@ -217,7 +221,7 @@ try {
   await mkdir(artifacts, { recursive: true });
 
   // Prove that package builds remove obsolete output before packing.
-  for (const packageDirectory of ["chat-core", "chat-actions", "chat-pi", "chat-ai-sdk", "chat-http", "chat-hono", "chat-client"]) {
+  for (const packageDirectory of ["chat-core", "chat-actions", "chat-pi", "chat-ai-sdk", "chat-http", "chat-hono", "chat-client", "chat-ui"]) {
     const dist = join(root, "packages", packageDirectory, "dist");
     await mkdir(dist, { recursive: true });
     await writeFile(join(dist, "stale-file-that-must-not-ship.js"), "throw new Error('stale');\n");
@@ -231,6 +235,13 @@ try {
   run(pnpm, ["--filter", "@jeremie/chat-hono", "pack", "--pack-destination", artifacts]);
   run(pnpm, ["--filter", "@jeremie/chat-client", "pack", "--pack-destination", artifacts]);
 
+  run(pnpm, ["--filter", "@jeremie/chat-ui", "pack", "--pack-destination", artifacts]);
+  const uiTarball = await findTarball("chat-ui");
+  const uiManifest = await inspectTarball(uiTarball, "@jeremie/chat-ui");
+  if (uiManifest.peerDependencies?.react !== ">=18.3.1 <20" || uiManifest.dependencies?.react || uiManifest.dependencies?.["react-dom"]
+    || JSON.stringify(uiManifest.sideEffects) !== JSON.stringify(["./dist/styles.css"]) || uiManifest.exports?.["./styles.css"] !== "./dist/styles.css") {
+    throw new Error("chat-ui must preserve its CSS export and compatible single React runtime");
+  }
   const coreTarball = await findTarball("chat-core");
   const actionsTarball = await findTarball("chat-actions");
   const piTarball = await findTarball("chat-pi");
@@ -277,11 +288,16 @@ try {
   const localCore = `file:${coreTarball.replaceAll("\\", "/")}`;
   const localHttp = `file:${httpTarball.replaceAll("\\", "/")}`;
 
-  async function validateConsumer(directory, aiVersion, executeFixture) {
+  async function validateConsumer(directory, aiVersion, reactVersion, reactTypesVersion, reactDomTypesVersion, executeFixture) {
     await cp(fixture, directory, { recursive: true });
     const templatePath = join(directory, "package.template.json");
     const manifest = JSON.parse(await readFile(templatePath, "utf8"));
     manifest.dependencies.ai = aiVersion;
+    manifest.dependencies.react = reactVersion;
+    manifest.dependencies["react-dom"] = reactVersion;
+    manifest.devDependencies["@types/react"] = reactTypesVersion;
+    manifest.devDependencies["@types/react-dom"] = reactDomTypesVersion;
+    manifest.dependencies["@jeremie/chat-ui"] = `file:${uiTarball.replaceAll("\\", "/")}`;
     manifest.dependencies["@jeremie/chat-core"] = localCore;
     manifest.dependencies["@jeremie/chat-actions"] = `file:${actionsTarball.replaceAll("\\", "/")}`;
     manifest.dependencies["@jeremie/chat-pi"] = `file:${piTarball.replaceAll("\\", "/")}`;
@@ -298,7 +314,7 @@ try {
     );
     await rm(templatePath);
 
-    console.log(`\nConsumer fixture with ai@${aiVersion}: ${directory}`);
+    console.log(`\nConsumer fixture with ai@${aiVersion}, react@${reactVersion}: ${directory}`);
     // Consumer validation must not depend on arbitrary third-party install hooks;
     // all package artifacts under test are already built and packed above.
     run(pnpm, ["install", "--no-frozen-lockfile", "--ignore-scripts"], directory);
@@ -306,8 +322,8 @@ try {
     if (executeFixture) run(pnpm, ["run", "start"], directory);
   }
 
-  await validateConsumer(consumer, AI_SDK_MIN_VERSION, true);
-  await validateConsumer(join(workspace, "consumer-ai-latest"), aiSdkLatestMatrixVersion, true);
+  await validateConsumer(consumer, AI_SDK_MIN_VERSION, "18.3.1", "18.3.0", "18.3.0", true);
+  await validateConsumer(join(workspace, "consumer-ai-latest"), aiSdkLatestMatrixVersion, "19.2.7", "19.2.17", "19.2.3", true);
 
   console.log("\n✓ Packaged external consumer validation passed for minimum and latest AI SDK 7");
   if (keep) console.log(`Kept temporary consumer at ${consumer}`);

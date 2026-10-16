@@ -9,7 +9,8 @@
     "@jeremie/chat-ai-sdk",
     "@jeremie/chat-http",
     "@jeremie/chat-hono",
-    "@jeremie/chat-client"
+    "@jeremie/chat-client",
+    "@jeremie/chat-ui"
   ]],
   "linked": [],
   "access": "restricted",

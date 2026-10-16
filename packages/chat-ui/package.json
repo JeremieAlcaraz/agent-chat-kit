@@ -1,0 +1,35 @@
+{
+  "name": "@jeremie/chat-ui",
+  "version": "0.3.1",
+  "description": "Accessible, themed React messages and safe streaming Markdown for shared chat consumers.",
+  "license": "MIT",
+  "author": "Jérémie Alcaraz",
+  "repository": { "type": "git", "url": "http://host.tailnet.example:3000/jeremiealcaraz/ai-chat-sdk.git", "directory": "packages/chat-ui" },
+  "homepage": "http://host.tailnet.example:3000/jeremiealcaraz/ai-chat-sdk",
+  "bugs": "http://host.tailnet.example:3000/jeremiealcaraz/ai-chat-sdk/issues",
+  "type": "module",
+  "sideEffects": ["./dist/styles.css"],
+  "engines": { "node": ">=22.23.1" },
+  "publishConfig": { "registry": "http://host.tailnet.example:3000/api/packages/jeremiealcaraz/npm/" },
+  "files": ["dist"],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./styles.css": "./dist/styles.css"
+  },
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json && node -e \"require('node:fs').copyFileSync('src/styles.css','dist/styles.css')\"",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test test/*.test.ts",
+    "preview:build": "node test/build-browser.mjs",
+    "prepack": "pnpm build"
+  },
+  "dependencies": { "react-markdown": "10.1.0", "remark-gfm": "4.0.1", "remend": "1.4.0" },
+  "peerDependencies": { "react": ">=18.3.1 <20", "@types/react": ">=18.3.0 <20" },
+  "peerDependenciesMeta": { "@types/react": { "optional": true } },
+  "devDependencies": {
+    "react": "19.2.7", "react-dom": "19.2.7", "@types/react": "19.2.17", "@types/react-dom": "19.2.3",
+    "@types/node": "26.1.1", "typescript": "5.9.3", "esbuild": "0.28.2", "axe-core": "4.14.0"
+  }
+}

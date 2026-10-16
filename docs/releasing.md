@@ -30,6 +30,7 @@ pnpm add @jeremie/chat-actions         # optional shared application actions
 pnpm add @jeremie/chat-hono hono       # Hono server
 pnpm add @jeremie/chat-pi              # Pi agent runtime
 pnpm add @jeremie/chat-client          # framework-neutral browser client
+pnpm add @jeremie/chat-ui react        # optional React presentation; import its styles.css explicitly
 ```
 
 ## Maintainer workflow
@@ -42,7 +43,7 @@ pnpm add @jeremie/chat-client          # framework-neutral browser client
 
 The repository Actions secret `PACKAGE_TOKEN` must contain a least-privilege Gitea personal access token with package read/write permission. The workflow exposes it only to the final read/auth preflight, publish, and verification step, writes npm credentials to a mode-600 file under `RUNNER_TEMP`, removes it on exit, and never prints the token. The preflight proves connectivity and read authentication; the actual publish is the definitive write-permission check. Rotate the secret immediately after suspected disclosure and before deleting any compromised credential.
 
-Gitea does not allow replacing an existing package name/version. The publisher is resumable: it distinguishes a real 404 from registry/auth/network failures, skips versions whose registry integrity matches the generated tarball, rejects mismatches, uploads missing packages under a version-specific staging tag, and moves `latest` only after all seven package versions exist. Version-specific staging tags are retained as an audit trail. Never delete and republish a released version; create a new changeset and version instead.
+Gitea does not allow replacing an existing package name/version. The publisher is resumable: it distinguishes a real 404 from registry/auth/network failures, skips versions whose registry integrity matches the generated tarball, rejects mismatches, uploads missing packages under a version-specific staging tag, and moves `latest` only after all eight package versions exist. Version-specific staging tags are retained as an audit trail. Never delete and republish a released version; create a new changeset and version instead.
 
 ## Consumer observation and propagation
 

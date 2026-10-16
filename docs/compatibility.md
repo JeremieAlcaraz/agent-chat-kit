@@ -23,6 +23,7 @@ A breaking change includes:
 | Pi SDK peer | `>=0.84.1 <0.85.0` |
 | Hono peer | `^4.12.0` |
 | Astro reference | Astro 7 with `@astrojs/node` 11 |
+| React UI peer (optional `chat-ui` only) | `>=18.3.1 <20`; tarball SSR/types at React 18.3.1 and 19.2.7 |
 | Module format | ESM with TypeScript declarations |
 
 `@jeremie/chat-ai-sdk` and `@jeremie/chat-client` declare AI SDK as a peer dependency so a consumer owns one runtime version. `@jeremie/chat-pi` follows the same rule for Pi SDK. Provider packages and credentials remain application dependencies.
@@ -41,6 +42,8 @@ If a new AI SDK 7 release fails the scheduled runtime matrix, it is not consider
 ## Consumer update eligibility
 
 The internal [consumer delivery contract](consumer-delivery.md) evaluates automatic patch eligibility separately from installation or delivery. It requires a complete fixed-group release, exact package versions and integrities, compatible consumer **and candidate** peer ranges, a pinned clean source and externally approved permissions. Pre-1.0 minors, major changes, custom archives and prereleases require explicit review; successful SDK compatibility tests do not authorize consumer deployment.
+
+The additive React UI package does not change existing enrollments or grants. Offline consumer validation recognizes UI and its required React peer. Historical pre-0.4 complete releases retain their seven-package cohort; the pending UI minor (0.4, including prereleases) and later complete releases require all eight packages. A legacy release cannot update a UI package it does not contain. Opting in changes the consumer digest and requires a fresh matching grant; no propagation, collector, enrollment or deployment is activated by these schema additions.
 
 ## Source maps
 

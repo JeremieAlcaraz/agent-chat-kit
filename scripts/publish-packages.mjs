@@ -7,7 +7,7 @@ import { publishPackageGroup } from "./lib/package-publisher.mjs";
 import { packageContentDigest } from "./lib/package-tarball.mjs";
 import { loadReleaseConfig } from "./release-config.mjs";
 
-const packageDirectories = ["chat-core", "chat-actions", "chat-pi", "chat-ai-sdk", "chat-http", "chat-hono", "chat-client"];
+const packageDirectories = ["chat-core", "chat-actions", "chat-pi", "chat-ai-sdk", "chat-http", "chat-hono", "chat-client", "chat-ui"];
 const config = loadReleaseConfig();
 const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";

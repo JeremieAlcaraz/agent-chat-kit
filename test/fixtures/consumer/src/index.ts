@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ChatMarkdown, ChatMessage, type ChatUiStyle } from "@jeremie/chat-ui";
 import {
   defineChatAction,
   executeChatAction,
@@ -42,6 +46,21 @@ import {
 import { MockLanguageModelV4 } from "ai/test";
 import { Hono } from "hono";
 import { z } from "zod";
+
+const chatStyle: ChatUiStyle = { "--chat-ui-accent": "#4338ca" };
+const uiHtml = renderToStaticMarkup(createElement(ChatMessage, {
+  role: "assistant", content: "# Shared UI\n\n**Readable**\n\n| Name | Value |\n| --- | --- |\n| Alpha | 42 |",
+  theme: "dark", style: chatStyle, collapsible: true,
+}));
+assert.match(uiHtml, /<h1>Shared UI<\/h1>/); assert.match(uiHtml, /<strong>Readable<\/strong>/); assert.match(uiHtml, /<table>/);
+const partialUi = renderToStaticMarkup(createElement(ChatMarkdown, { content: "**Streaming", isStreaming: true }));
+assert.match(partialUi, /<strong>Streaming<\/strong>/);
+const unsafeUi = renderToStaticMarkup(createElement(ChatMarkdown, { content: "<script>alert(1)</script>\n\n[bad](javascript:evil)\n\n![alt](https://tracking.example/x)" }));
+assert(!unsafeUi.includes("<script")); assert(!unsafeUi.includes("<a ")); assert(!unsafeUi.includes("tracking.example"));
+const literalUi = renderToStaticMarkup(createElement(ChatMessage, { role: "user", content: "**literal** <img src=x>" }));
+assert.match(literalUi, /\*\*literal\*\*/); assert(!literalUi.includes("<img"));
+const packedCss = await readFile(new URL(import.meta.resolve("@jeremie/chat-ui/styles.css")), "utf8");
+assert.match(packedCss, /\.chat-ui-markdown/); assert.match(packedCss, /:focus-visible/);
 
 type Actor = { id: string };
 type Resource = { projectId: string };

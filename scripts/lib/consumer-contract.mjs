@@ -5,7 +5,7 @@ import semver from 'semver';
 // Internal, offline contract. No transport, process execution or runtime activation.
 export const SDK_PACKAGES = Object.freeze([
   '@jeremie/chat-core', '@jeremie/chat-actions', '@jeremie/chat-pi',
-  '@jeremie/chat-ai-sdk', '@jeremie/chat-http', '@jeremie/chat-hono', '@jeremie/chat-client',
+  '@jeremie/chat-ai-sdk', '@jeremie/chat-http', '@jeremie/chat-hono', '@jeremie/chat-client', '@jeremie/chat-ui',
 ]);
 export const MAX_DOCUMENT_BYTES = 1024 * 1024;
 const id = z.string().max(80).regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$(?![\s\S])/);
@@ -46,8 +46,8 @@ const evidence = z.strictObject({
   reference: z.union([url, file]),
   digest: sha, recordedAt: timestamp,
 });
-const peerRanges = z.strictObject({ node: range, ai: range.optional(), hono: range.optional(), pi: range.optional() });
-const peerVersions = z.strictObject({ node: version, ai: version.optional(), hono: version.optional(), pi: version.optional() });
+const peerRanges = z.strictObject({ node: range, ai: range.optional(), hono: range.optional(), pi: range.optional(), react: range.optional() });
+const peerVersions = z.strictObject({ node: version, ai: version.optional(), hono: version.optional(), pi: version.optional(), react: version.optional() });
 const sourceConfig = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('git'), branch: z.string().max(80).regex(/^[A-Za-z0-9][A-Za-z0-9/_-]*$(?![\s\S])/)
     .refine(v => !v.includes('//') && !v.endsWith('/')) }),
@@ -122,8 +122,15 @@ const release = z.strictObject({
   status: z.enum(['complete', 'incomplete']), packages: packageList.min(1), peers: peerRanges,
   compatibility: z.enum(['unknown', 'verified', 'incompatible']), evidence: z.array(evidence).max(20),
 }).refine(v => v.compatibility !== 'verified' || v.evidence.some(e => e.kind === 'workflow'))
-  .refine(v => v.status !== 'complete' || (v.packages.length === SDK_PACKAGES.length &&
-    v.packages.every(p => p.version === v.version && p.integrity !== null) && v.evidence.some(e => e.kind === 'registry')));
+  .refine(v => {
+    if (v.status !== 'complete') return true;
+    // UI first ships in the pending 0.4 minor. Preserve historical seven-package
+    // receipts; a newer complete group must include UI, including prereleases.
+    const parsed = semver.parse(v.version);
+    const expected = parsed.major > 0 || parsed.minor >= 4 ? SDK_PACKAGES : SDK_PACKAGES.filter(name => name !== '@jeremie/chat-ui');
+    return v.packages.length === expected.length && v.packages.every(p => expected.includes(p.name) && p.version === v.version && p.integrity !== null)
+      && v.evidence.some(e => e.kind === 'registry');
+  });
 const observation = z.strictObject({
   schemaVersion: z.literal(1), kind: z.literal('observation'), consumerId: id, repository: identity,
   collectedAt: timestamp, lastSuccessAt: timestamp.nullable(),
@@ -228,6 +235,7 @@ export function assessUpdate(input) {
   if (s.lockfile.path !== c.validation.lockfile) return result('LOCKFILE_NOT_EXPECTED');
   if (r.status !== 'complete') return result('RELEASE_INCOMPLETE');
   if (r.compatibility !== 'verified') return result('COMPATIBILITY_NOT_VERIFIED');
+  if (c.packages.some(name => !r.packages.some(p => p.name === name))) return result('RELEASE_PACKAGES_MISSING');
   const installed = c.packages.map(name => s.packages.find(p => p.name === name));
   if (installed.some(p => !p?.version || !p.integrity)) return result('SOURCE_PACKAGES_UNRESOLVED');
   const versions = new Set(installed.map(p => p.version));
@@ -243,6 +251,7 @@ export function assessUpdate(input) {
   if (c.packages.some(p => ['@jeremie/chat-client', '@jeremie/chat-ai-sdk'].includes(p))) requiredPeers.push('ai');
   if (c.packages.includes('@jeremie/chat-hono')) requiredPeers.push('hono');
   if (c.packages.includes('@jeremie/chat-pi')) requiredPeers.push('pi');
+  if (c.packages.includes('@jeremie/chat-ui')) requiredPeers.push('react');
   if (requiredPeers.some(name => !r.peers[name] || !c.updates.peers[name])) return result('PEER_REQUIREMENTS_UNKNOWN');
   if (Object.entries(c.updates.peers).some(([name, constraint]) =>
     !d.peerVersions[name] || !semver.satisfies(d.peerVersions[name], constraint)) ||

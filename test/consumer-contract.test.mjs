@@ -20,7 +20,7 @@ const digest = 'a'.repeat(64), sourceCommit = 'b'.repeat(40);
 const at = '2026-10-14T12:00:00Z', now = Date.parse(at);
 const sri = 'sha512-' + Buffer.alloc(64, 1).toString('base64');
 const proof = kind => ({ kind, reference: kind === 'lockfile' ? 'pnpm-lock.yaml' : `evidence/${kind}.json`, digest, recordedAt: at });
-const packages = v => SDK_PACKAGES.map(name => ({ name, version: v, integrity: sri }));
+const packages = v => SDK_PACKAGES.filter(name => name !== '@jeremie/chat-ui' || !v.startsWith('0.3.')).map(name => ({ name, version: v, integrity: sri }));
 function scenario() {
   const consumer = clone(home);
   consumer.enrollment = 'prepare'; consumer.updates.policy = 'patch';
@@ -73,6 +73,41 @@ for (const name of ['mimihome', 'mimijob', 'mimirelation', 'mimibook']) {
     assert.equal(c.updates.policy, 'manual');
   });
 }
+test('UI release cohort preserves historical receipts and requires eight packages from the 0.4 minor', () => {
+  const r = scenario().release;
+  assert.equal(parseContract(r).packages.length, 7);
+  for (const version of ['0.4.0-beta.1', '0.4.0', '0.4.1', '1.0.0']) {
+    const next = { ...clone(r), version, packages: packages(version) };
+    assert.equal(parseContract(next).packages.length, 8);
+    rejects({ ...next, packages: next.packages.filter(p => p.name !== '@jeremie/chat-ui') });
+  }
+  rejects({ ...r, packages: [...r.packages, { name: '@jeremie/chat-ui', version: r.version, integrity: sri }] });
+});
+
+test('UI opt-in needs a fresh matching grant and declared compatible React peers', () => {
+  const s = scenario(); s.consumer.packages.push('@jeremie/chat-ui');
+  s.consumer.updates.sdkRange = '>=0.4.0 <0.5.0';
+  s.consumer.updates.peers.react = '>=18.3.1 <20';
+  s.source.packages = packages('0.4.0'); s.release.version = '0.4.1'; s.release.packages = packages('0.4.1');
+  s.release.peers.react = '>=18.3.1 <20'; s.peerVersions.react = '18.3.1';
+  assert.equal(assessUpdate(s).code, 'PREPARATION_NOT_AUTHORIZED');
+  s.authority.grants[0].configDigest = consumerDigest(s.consumer);
+  assert.equal(assessUpdate(s).code, 'CHECKS_REQUIRED'); assert.equal(assessUpdate(s).eligibleToDeliver, false);
+  for (const version of ['17.0.2', '20.0.0']) { s.peerVersions.react = version; assert.equal(assessUpdate(s).code, 'PEER_INCOMPATIBLE'); }
+  s.peerVersions.react = '19.2.7'; assert.equal(assessUpdate(s).code, 'CHECKS_REQUIRED');
+  delete s.peerVersions.react; assert.equal(assessUpdate(s).code, 'PEER_INCOMPATIBLE');
+  s.peerVersions.react = '18.3.1'; delete s.release.peers.react; assert.equal(assessUpdate(s).code, 'PEER_REQUIREMENTS_UNKNOWN');
+  s.release.peers.react = '>=18.3.1 <20'; delete s.consumer.updates.peers.react;
+  s.authority.grants[0].configDigest = consumerDigest(s.consumer);
+  assert.equal(assessUpdate(s).code, 'PEER_REQUIREMENTS_UNKNOWN');
+});
+
+test('a legacy complete release cannot update an enrolled UI package that it does not contain', () => {
+  const s = scenario(); s.consumer.packages.push('@jeremie/chat-ui');
+  s.authority.grants[0].configDigest = consumerDigest(s.consumer);
+  assert.equal(assessUpdate(s).code, 'RELEASE_PACKAGES_MISSING');
+});
+
 test('detected, enrolled and authorized are independent of schema validity', () => {
   assert.equal(enrollmentState(null, policy), 'detected');
   const s = scenario(); assert.equal(enrollmentState(s.consumer, s.authority), 'authorized');

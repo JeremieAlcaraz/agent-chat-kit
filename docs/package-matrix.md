@@ -11,6 +11,7 @@ Use the smallest set of layers that matches the application boundary. Packages a
 | `@jeremie/chat-http` | Framework-neutral Web `Request`/`Response` parsing, limits, request IDs, errors, and cancellation | The application needs a portable HTTP chat boundary | A framework router, agent runtime, model provider, or UI state |
 | `@jeremie/chat-hono` | Thin Hono adapter around `@jeremie/chat-http` | The server is built with Hono | Chat contracts, business logic, authentication, or agent execution |
 | `@jeremie/chat-client` | Optional framework-neutral browser transport and observable chat state | A browser UI needs a small client-side state/transport layer without adopting a UI framework | Server sessions, credentials, authorization, or model/tool execution |
+| `@jeremie/chat-ui` | Optional React message shell and safe streaming Markdown with scoped CSS | A React consumer needs shared accessible presentation | Transport, model choice, tools/action cards, business mutations, or automatic enrollment |
 
 ## Common compositions
 
@@ -49,6 +50,10 @@ Reference implementation: [`examples/hono-chat/`](../examples/hono-chat/README.m
 ### Framework-neutral browser client
 
 Add `chat-client` when the browser needs portable observable state and transport. It is optional; a consuming application can use its own UI state and call the HTTP boundary directly.
+
+### Shared React presentation (optional)
+
+Pass accumulated, server-filtered text to `ChatMessage`/`ChatMarkdown` and import `@jeremie/chat-ui/styles.css` once. The package does not require `chat-client` or AI SDK, and adds no React dependency to the core/server packages. See [`chat-ui/README.md`](../packages/chat-ui/README.md). Adoption into existing apps remains a separate task.
 
 ### Shared application actions (optional)
 
