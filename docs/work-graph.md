@@ -6,7 +6,7 @@ observability, not SDK configuration, deployment or a new delivery task.
 
 ## Authorized scope
 
-[`.pi/work-graph.json`](../.pi/work-graph.json) adds these three repositories to
+[`.pi/work-graph.json`](../.pi/work-graph.json) initially added three repositories to
 `jeremiealcaraz/ai-chat-sdk`, which Work Graph derives implicitly from this
 checkout's `origin` remote:
 
@@ -14,7 +14,13 @@ checkout's `origin` remote:
 - `jeremiealcaraz/mimirelation`
 - `jeremiealcaraz/mimijob`
 
-All four use the same forge, `https://host.tailnet.example`. Adding another
+The approved Observatory extension also adds:
+
+- `jeremiealcaraz/infra-atlas`
+- `jeremiealcaraz/mimibook`
+
+The current configuration therefore covers **six repositories**, including the
+implicit SDK repository. All use the same forge, `https://host.tailnet.example`. Adding another
 repository requires a scope review; the configuration does not discover all
 consumers automatically or grant access. Work Graph may also read explicitly
 referenced parents and native prerequisites on that same forge.
@@ -26,6 +32,13 @@ leave only six places of headroom. This remains a finite bound, not a promise
 that every future snapshot fits. If the scope grows or a read fails, investigate
 the warning rather than treating a partial count as complete. An inaccessible
 repository may show a loading error instead of a usable snapshot.
+
+The verification record below applies to the **initial four-repository scope**.
+It is not a six-repository completeness/count/TUI proof. The extension's existing
+planning/synchronization evidence is preserved in the
+[Observatory archive](../plans/epic-chat-consumer-delivery/README.md). Publication
+checks validate the current configuration locally with the extension's actual
+`readConfig`; no new live snapshot/TUI load or owner-session reload is claimed.
 
 No custom label mapping, credentials or new forge are declared. Use the existing
 Tea login `Pi-Issues`, selected with `GITEA_LOGIN=Pi-Issues`. Keep credentials out
@@ -64,7 +77,7 @@ status label is present; it must not be changed into Ready or In progress merely
 to improve presentation. A closed issue without `status:done` is not a proven
 success. A complete child count does not accept or close an epic or umbrella.
 
-## Existing hierarchy
+## Initial hierarchy (before the Observatory extension)
 
 Parentage comes from exact `Parent umbrella: owner/repo#N` and
 `Parent epic: owner/repo#N` declarations in Gitea, not Factory files or inferred
@@ -82,6 +95,13 @@ The umbrella has **15 unique descendant tasks**, not 19 items including epics.
 Its context contains 20 objects: one umbrella, four epics and fifteen tasks.
 Supplementary issue #51 has no delivery parent and does not increase that count.
 No existing parentage or status labels are changed by this configuration.
+
+The later Observatory plan adds SDK tasks #52–54, Atlas epic #4/tasks #5–6 and
+MimiBook epic #200/tasks #201–202. Its archived 29 entries contain seven epics and
+22 tasks; this is a plan inventory, not a freshly loaded Work Graph counter or a
+claim that all tasks are ready/done. Refer to the archive and read Gitea for live
+status. The initial 15-task/244-issue measurements below are retained as dated
+evidence, not updated to invented totals.
 
 ## Verification record — 2026-10-14
 
