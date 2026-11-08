@@ -91,7 +91,11 @@ export function createCloverModelResolver(options: CloverModelResolverOptions): 
 }
 
 /** Projection excludes keys, endpoints, headers, sampling parameters and provider payloads. */
-export function modelMetadata(selection: PiSdkModelSelection): PiChatModelMetadata {
+/** Reads only identity fields, so the live Pi session model (wider `compat` union in Pi 1.x) is accepted too. */
+export function modelMetadata(selection: {
+  readonly model: Pick<PiSdkModel, "provider" | "id" | "api" | "samplingParams">;
+  readonly thinkingLevel: PiSdkThinkingLevel;
+}): PiChatModelMetadata {
   if (!selection?.model || !["off", "minimal", "low", "medium", "high", "xhigh", "max"].includes(selection.thinkingLevel)
     || [selection.model.provider, selection.model.id, selection.model.api].some(value => typeof value !== "string" || !value || value.length > 200 || /[\r\n\0]/u.test(value))) {
     throw new CloverModelError("invalid_model_selection");

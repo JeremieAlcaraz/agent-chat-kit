@@ -71,7 +71,7 @@ Configure the same Clover provider and existing key in the private Pi `agentDir`
 
 Only `catalog.list()`, `modelMetadata(selection)` or `session.model` projections are client-safe. **Do not serialize the resolver's native model**, which can contain private headers/configuration. Metadata reports the identity actually selected in Pi and sent to the configured API; it does not prove a proxy's internal upstream alias/routing. Generic custom-session executors expose a lease-held `prepareSession` hook for their owners; the standard SDK executor owns that hook. Portable event formats stay unchanged. UI adoption, browser endpoints/auth, provider registry changes, credentials, package publication and deployment remain consumer-owned separate operations.
 
-Verified against installed Pi **0.84.1** `docs/sdk.md`, `docs/models.md`, `sdk.d.ts`, `model-runtime.d.ts`, native `setModel` implementation and the official model-list API; no dependency upgrade is needed.
+Verified against installed Pi **1.4.0** (`sdk.d.ts`, `model-runtime.d.ts`, native `setModel`), the shared Pi contract of infra#866 and the official model-list API. Pi 1.x widens `Model.compat`; `modelMetadata` therefore reads only identity fields.
 
 ## Safe event boundary
 

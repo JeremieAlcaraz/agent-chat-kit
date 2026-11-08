@@ -1,6 +1,6 @@
 {
   "name": "@jeremie/chat-pi",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Server-only Pi SDK runtime adapter for channel-neutral chat execution.",
   "license": "MIT",
   "author": "Jérémie Alcaraz",
@@ -41,10 +41,10 @@
     "@jeremie/chat-core": "workspace:*"
   },
   "peerDependencies": {
-    "@earendil-works/pi-coding-agent": ">=0.84.1 <0.85.0"
+    "@earendil-works/pi-coding-agent": ">=1.4.0 <1.5.0"
   },
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": "0.84.1",
+    "@earendil-works/pi-coding-agent": "1.4.0",
     "@types/node": "26.1.1",
     "typescript": "5.9.3"
   }

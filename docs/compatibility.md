@@ -20,7 +20,7 @@ A breaking change includes:
 | --- | --- |
 | Node.js | `>=22.23.1` (CI: active LTS majors 22 and 24) |
 | AI SDK peer | `>=7.0.26 <8` |
-| Pi SDK peer | `>=0.84.1 <0.85.0` |
+| Pi SDK peer | `>=1.4.0 <1.5.0` (tested: 1.4.0) |
 | Hono peer | `^4.12.0` |
 | Astro reference | Astro 7 with `@astrojs/node` 11 |
 | React UI peer (optional `chat-ui` only) | `>=18.3.1 <20`; tarball SSR/types at React 18.3.1 and 19.2.7 |

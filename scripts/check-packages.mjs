@@ -16,6 +16,7 @@ import {
   AI_SDK_LATEST_TESTED_VERSION,
   AI_SDK_MIN_VERSION,
   AI_SDK_PEER_RANGE,
+  PI_SDK_PEER_RANGE,
 } from "./compatibility-policy.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -271,7 +272,7 @@ try {
   if (piManifest.dependencies?.["@jeremie/chat-core"] !== coreManifest.version) {
     throw new Error("chat-pi does not depend on the packed chat-core version");
   }
-  if (piManifest.peerDependencies?.["@earendil-works/pi-coding-agent"] !== ">=0.84.1 <0.85.0") {
+  if (piManifest.peerDependencies?.["@earendil-works/pi-coding-agent"] !== PI_SDK_PEER_RANGE) {
     throw new Error("chat-pi has an unexpected Pi SDK peer range");
   }
   if (piManifest.dependencies?.["@earendil-works/pi-coding-agent"]) {

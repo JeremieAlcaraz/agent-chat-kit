@@ -118,7 +118,10 @@ export function isChatJsonValue(value: unknown): value is ChatJsonValue;
 export function mapPiSessionEvent<Request>(event: PiRuntimeEvent, request: Request, options?: PiEventMappingOptions<Request>): PortableChatStreamEvent | undefined;
 
 // @public
-export function modelMetadata(selection: PiSdkModelSelection): PiChatModelMetadata;
+export function modelMetadata(selection: {
+    readonly model: Pick<PiSdkModel, "provider" | "id" | "api" | "samplingParams">;
+    readonly thinkingLevel: PiSdkThinkingLevel;
+}): PiChatModelMetadata;
 
 // @public
 export function normalizeCloverBaseUrl(value: string): string;

@@ -1,6 +1,7 @@
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
+import { PI_SDK_PEER_RANGE } from "./compatibility-policy.mjs";
 import { satisfies, valid } from "semver";
 import {
   AI_SDK_LATEST_TESTED_VERSION,
@@ -70,7 +71,7 @@ const [version] = versions;
 if (!valid(version)) throw new Error(`Invalid package version: ${version}`);
 
 const piManifest = manifests.find((candidate) => candidate.name === "@jeremie/chat-pi");
-if (piManifest?.peerDependencies?.["@earendil-works/pi-coding-agent"] !== ">=0.84.1 <0.85.0") {
+if (piManifest?.peerDependencies?.["@earendil-works/pi-coding-agent"] !== PI_SDK_PEER_RANGE) {
   throw new Error("@jeremie/chat-pi must declare the reviewed Pi SDK compatibility range");
 }
 if (piManifest?.dependencies?.["@earendil-works/pi-coding-agent"]) {

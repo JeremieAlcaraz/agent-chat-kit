@@ -10,7 +10,7 @@
     "test": "node --test test/*.test.ts"
   },
   "dependencies": {
-    "@earendil-works/pi-coding-agent": "0.84.1",
+    "@earendil-works/pi-coding-agent": "1.4.0",
     "@hono/node-server": "2.0.10",
     "@jeremie/chat-ai-sdk": "workspace:*",
     "@jeremie/chat-core": "workspace:*",
