@@ -35,7 +35,14 @@ import {
   modelMetadata,
   type PiChatSession,
   type PiRuntimeEvent,
+  type PiSdkModel,
 } from "@jeremie/chat-pi";
+import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
+
+// Compile against Pi's actual catalog type, including API-specific compatibility options.
+type NativeCatalogIsCompatible = ReturnType<ModelRuntime["getModels"]> extends readonly PiSdkModel[] ? true : false;
+const nativeCatalogIsCompatible: NativeCatalogIsCompatible = true;
+assert.equal(nativeCatalogIsCompatible, true);
 import {
   ObservableChat,
   createPortableChatTransport,

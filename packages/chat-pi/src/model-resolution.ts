@@ -18,6 +18,7 @@ export type PiSdkModel = {
   headers?: Record<string, string>;
   compat?: {
     supportsStore?: boolean;
+    supportsMidConvoSystemMessages?: boolean;
     supportsStrictMode?: boolean;
     supportsOpenAIGrammarTools?: boolean;
     sessionAffinityFormat?: "openai" | "openai-nosession" | "openrouter";

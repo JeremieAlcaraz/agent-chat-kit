@@ -1,6 +1,6 @@
 {
   "name": "@jeremie/chat-ui",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Accessible, themed React messages and safe streaming Markdown for shared chat consumers.",
   "license": "MIT",
   "author": "Jérémie Alcaraz",
