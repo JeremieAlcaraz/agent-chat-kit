@@ -7,3 +7,9 @@ examples/*/.astro/
 *.tsbuildinfo
 .env.local
 .DS_Store
+
+# Secrets : générés par `just env` depuis 1Password (seuls les templates sont versionnés)
+.env*
+!*.env.tpl
+!.env*.tpl
+!.env*.example

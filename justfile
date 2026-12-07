@@ -53,3 +53,10 @@ smoke-relations-test:
     pnpm --filter @jeremie/astro-chat-example test
     pnpm --filter @jeremie/astro-chat-example check
     pnpm --filter @jeremie/astro-chat-example build
+
+# Génère les fichiers de secrets depuis 1Password (jamais versionnés)
+env:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    gen() { op inject --account my.1password.eu --force -i "$1" -o "$2" >/dev/null && chmod 600 "$2" && echo "✅ $2"; }
+    gen .env.local.tpl .env.local
