@@ -19,7 +19,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          repo_full="${GITHUB_REPOSITORY:-${GITEA_REPOSITORY:-jeremiealcaraz/ai-chat-sdk}}"
+          repo_full="${GITHUB_REPOSITORY:-${GITEA_REPOSITORY:-jeremiealcaraz/agent-chat-kit}}"
           ref="${GITHUB_REF:-${GITEA_REF}}"
           server_url="${GITHUB_SERVER_URL:-${GITEA_SERVER_URL:-http://host.tailnet.example:3000}}"
           repo_url="${server_url}/${repo_full}.git"
@@ -71,7 +71,7 @@ jobs:
         run: |
           set -euo pipefail
           test -n "${NODE_AUTH_TOKEN}"
-          npmrc="$(mktemp "${RUNNER_TEMP}/ai-chat-sdk-npmrc.XXXXXX")"
+          npmrc="$(mktemp "${RUNNER_TEMP}/agent-chat-kit-npmrc.XXXXXX")"
           chmod 600 "${npmrc}"
           trap 'rm -f "${npmrc}"' EXIT
           export NPM_CONFIG_USERCONFIG="${npmrc}"

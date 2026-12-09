@@ -1,5 +1,5 @@
 {
-  "name": "ai-chat-sdk",
+  "name": "agent-chat-kit",
   "private": true,
   "version": "0.1.0",
   "description": "A versioned framework-neutral chat platform with Next.js, Hono, and Astro consumers.",

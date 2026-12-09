@@ -28,7 +28,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          repo_full="${GITHUB_REPOSITORY:-${GITEA_REPOSITORY:-jeremiealcaraz/ai-chat-sdk}}"
+          repo_full="${GITHUB_REPOSITORY:-${GITEA_REPOSITORY:-jeremiealcaraz/agent-chat-kit}}"
           ref_name="${GITHUB_REF_NAME:-${GITEA_REF_NAME:-main}}"
           server_url="${GITHUB_SERVER_URL:-${GITEA_SERVER_URL:-http://host.tailnet.example:3000}}"
           repo_url="${server_url}/${repo_full}.git"
