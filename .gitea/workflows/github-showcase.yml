@@ -1,0 +1,71 @@
+name: GitHub showcase
+
+# One-way publish: every push to main refreshes the filtered public copy on GitHub.
+# Config: .showcase/ (+ .showcase/<name>/ for extra repos cut from a subfolder) — engine: scripts/showcase/publish.py — secret: SHOWCASE_GITHUB_TOKEN
+# (fine-grained GitHub token, Contents read/write on the showcase repos; user-level Gitea secret).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: github-showcase
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: large-runner
+    timeout-minutes: 20
+    steps:
+      - name: Checkout full history
+        shell: bash
+        env:
+          GITEA_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          server_url="${GITHUB_SERVER_URL:-${GITEA_SERVER_URL}}"
+          find . -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+          git init -q .
+          git -c http.extraHeader="Authorization: token ${GITEA_TOKEN}" \
+            fetch -q --no-tags "${server_url}/${GITHUB_REPOSITORY}.git" "+refs/heads/main:refs/heads/main"
+          git checkout -q main
+          git log -1 --format='%h %s'
+
+      - name: Install git-filter-repo and gitleaks
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="${RUNNER_TEMP}/showcase-tools"; mkdir -p "${tools}"
+          python3 -m venv "${tools}/venv"
+          "${tools}/venv/bin/pip" install -q "git-filter-repo==2.47.0"
+          v=8.30.1; a="gitleaks_${v}_linux_x64.tar.gz"
+          curl -fsSLO "https://github.com/gitleaks/gitleaks/releases/download/v${v}/${a}"
+          curl -fsSLO "https://github.com/gitleaks/gitleaks/releases/download/v${v}/gitleaks_${v}_checksums.txt"
+          grep " ${a}$" "gitleaks_${v}_checksums.txt" | sha256sum --check --strict -
+          tar -xzf "${a}" -C "${tools}" gitleaks; rm -f "${a}" "gitleaks_${v}_checksums.txt"
+          echo "${tools}/venv/bin" >> "${GITHUB_PATH}"
+          echo "${tools}" >> "${GITHUB_PATH}"
+
+      - name: Publish filtered copy
+        shell: bash
+        env:
+          SHOWCASE_GITHUB_TOKEN: ${{ secrets.SHOWCASE_GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SHOWCASE_GITHUB_TOKEN}" ]; then echo "::warning::SHOWCASE_GITHUB_TOKEN not set, skipping"; exit 0; fi
+          git config --global user.name showcase-bot
+          git config --global user.email showcase-bot@localhost
+          engine=scripts/showcase
+          if [ ! -f "${engine}/publish.py" ]; then
+            # Same workflow file for every repo: other repos fetch the engine from the public dotfiles.
+            engine="${RUNNER_TEMP}/showcase-engine"; mkdir -p "${engine}"
+            for f in publish.py file_info_callback.py commit_callback.py message_callback.py; do
+              curl -fsSL "https://raw.githubusercontent.com/JeremieAlcaraz/dotfiles/main/scripts/showcase/${f}" -o "${engine}/${f}"
+            done
+          fi
+          python3 "${engine}/publish.py" . --push
+          # Extra showcases cut from this repo (one folder each, e.g. .showcase/fff-image/)
+          for c in .showcase/*/showcase.toml; do
+            [ -f "${c}" ] || continue
+            python3 "${engine}/publish.py" . --config "$(dirname "${c}")" --push
+          done
